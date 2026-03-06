@@ -3,138 +3,111 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Black Sun — 3D Cosmological Visualization</title>
+<title>Black Sun — 3D Cosmological Model</title>
 <style>
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: #00000a; color: #cce;
+  font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; }
 
-html, body {
-  width: 100%; height: 100%; overflow: hidden;
-  background: #000005;
-  color: #cce;
-  font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
-}
-
-#canvas-container {
-  position: fixed; inset: 0; z-index: 0;
-  cursor: grab;
-}
+#canvas-container { position: fixed; inset: 0; z-index: 0; cursor: grab; }
 #canvas-container:active { cursor: grabbing; }
 
-/* ── Title ── */
-#title-bar {
-  position: fixed; top: 0; left: 0; right: 340px;
+/* ── SVG label lines ── */
+#lbl-svg { position: fixed; inset: 0; pointer-events: none; z-index: 13;
+  overflow: visible; }
+
+/* ── HTML label chips ── */
+#lbl-overlay { position: fixed; inset: 0; pointer-events: none; z-index: 14; overflow: hidden; }
+.lbl {
+  position: absolute; transform: translate(-50%, -50%);
+  padding: 3px 9px 3px 7px; border-radius: 4px;
+  border: 1px solid currentColor; background: rgba(0,0,12,0.82);
+  white-space: nowrap; font-size: 0.6em; letter-spacing: 1.5px;
+  text-transform: uppercase; pointer-events: none;
+}
+.lbl .lbl-title { font-weight: 600; }
+.lbl .lbl-sub { font-size: 0.85em; opacity: 0.65; margin-top: 1px; letter-spacing: 0.8px; text-transform: none; }
+
+/* ── Title bar ── */
+#title-bar { position: fixed; top: 0; left: 0; right: 340px;
   padding: 18px 26px 12px;
   background: linear-gradient(180deg, rgba(0,0,14,0.96) 0%, transparent 100%);
-  z-index: 20; pointer-events: none;
-}
-#title-bar h1 {
-  font-size: 1.75em; font-weight: 300;
-  letter-spacing: 7px; text-transform: uppercase;
-  color: #7aaeff;
-  text-shadow: 0 0 18px #3355ff, 0 0 36px #1122cc;
-}
-#title-bar p {
-  font-size: 0.66em; color: #6677aa;
-  letter-spacing: 2.5px; margin-top: 5px; text-transform: uppercase;
-}
+  z-index: 20; pointer-events: none; }
+#title-bar h1 { font-size: 1.75em; font-weight: 300; letter-spacing: 7px; text-transform: uppercase;
+  color: #7aaeff; text-shadow: 0 0 18px #3355ff, 0 0 36px #1122cc; }
+#title-bar p { font-size: 0.66em; color: #6677aa; letter-spacing: 2.5px; margin-top: 5px; text-transform: uppercase; }
 
-/* ── Status ── */
-#status {
-  position: fixed; top: 92px; left: 26px;
-  z-index: 20; pointer-events: none;
-}
-.status-row { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
-.status-lbl { font-size: 0.6em; color: #445566; letter-spacing: 1.5px; text-transform: uppercase; min-width: 90px; }
-.status-val { font-size: 0.6em; color: #88aaff; letter-spacing: 1px; }
+/* ── Status panel ── */
+#status { position: fixed; top: 92px; left: 26px; z-index: 20; pointer-events: none; }
+.status-row { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 4px; }
+.status-lbl { font-size: 0.58em; color: #445566; letter-spacing: 1.5px; text-transform: uppercase; min-width: 106px; padding-top: 1px; }
+.status-val { font-size: 0.58em; color: #88aaff; letter-spacing: 1px; }
+.status-val.day  { color: #ffdd66; }
+.status-val.night { color: #5566aa; }
+
+#now-box { margin-top: 10px; max-width: 210px; padding: 8px 10px;
+  border: 1px solid rgba(60,100,200,0.2); border-radius: 5px;
+  background: rgba(2,4,22,0.75); }
+#now-lbl { font-size: 0.54em; color: #3a5070; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 4px; }
+#now-txt { font-size: 0.6em; color: #7a99bb; line-height: 1.6; }
+
+/* ── Phase mini display ── */
+#phase-icon { width: 22px; height: 22px; border-radius: 50%; display: inline-block;
+  vertical-align: middle; margin-left: 4px; border: 1px solid rgba(180,200,230,0.2);
+  background: conic-gradient(rgba(200,220,255,0.9) 0deg, rgba(0,0,10,0.95) 0deg); }
 
 /* ── Hint ── */
-#hint {
-  position: fixed; bottom: 66px; left: 22px;
-  font-size: 0.58em; color: #3a4a5a; letter-spacing: 1.5px;
-  z-index: 20; pointer-events: none; text-transform: uppercase;
-}
+#hint { position: fixed; bottom: 66px; left: 22px; font-size: 0.58em; color: #3a4a5a;
+  letter-spacing: 1.5px; z-index: 20; pointer-events: none; text-transform: uppercase; }
 
 /* ── Controls ── */
-#controls {
-  position: fixed; bottom: 20px; left: 20px; right: 350px;
-  z-index: 20; display: flex; flex-wrap: wrap; gap: 6px;
-}
-.toggle-btn {
-  padding: 5px 14px; border-radius: 16px;
-  border: 1px solid rgba(80,125,215,0.35);
-  background: rgba(4,7,22,0.88);
+#controls { position: fixed; bottom: 20px; left: 20px; right: 350px;
+  z-index: 20; display: flex; flex-wrap: wrap; gap: 6px; }
+.toggle-btn { padding: 5px 14px; border-radius: 16px;
+  border: 1px solid rgba(80,125,215,0.35); background: rgba(4,7,22,0.88);
   color: #8899cc; font-size: 0.62em; letter-spacing: 1.5px;
   cursor: pointer; text-transform: uppercase; user-select: none;
-  transition: background 0.2s, opacity 0.2s, border-color 0.2s;
-}
+  transition: background 0.2s, opacity 0.2s, border-color 0.2s; }
 .toggle-btn:hover { background: rgba(35,65,155,0.55); border-color: rgba(100,150,255,0.6); }
 .toggle-btn.off { opacity: 0.3; }
 
-/* ── Panel toggle ── */
-#panel-btn {
-  position: fixed; top: 50%; right: 340px;
-  transform: translateY(-50%);
-  z-index: 25;
-  background: rgba(4,7,28,0.92);
+/* ── Panel toggle button ── */
+#panel-btn { position: fixed; top: 50%; right: 340px; transform: translateY(-50%);
+  z-index: 25; background: rgba(4,7,28,0.92);
   border: 1px solid rgba(70,110,210,0.3); border-right: none;
   color: #6677aa; padding: 10px 5px; cursor: pointer;
-  font-size: 0.6em; letter-spacing: 2px;
-  writing-mode: vertical-rl; border-radius: 4px 0 0 4px;
-  transition: right 0.3s, color 0.2s;
-}
+  font-size: 0.6em; letter-spacing: 2px; writing-mode: vertical-rl;
+  border-radius: 4px 0 0 4px; transition: right 0.3s, color 0.2s; }
 #panel-btn:hover { color: #aabbdd; background: rgba(28,48,120,0.8); }
 body.panel-hidden #panel-btn { right: 0; }
 
 /* ── Info Panel ── */
-#info-panel {
-  position: fixed; top: 0; right: 0; width: 340px; height: 100%;
-  background: rgba(2,3,18,0.94);
-  border-left: 1px solid rgba(60,100,200,0.2);
+#info-panel { position: fixed; top: 0; right: 0; width: 340px; height: 100%;
+  background: rgba(2,3,18,0.94); border-left: 1px solid rgba(60,100,200,0.2);
   overflow-y: auto; z-index: 20; padding: 20px 18px;
   transition: transform 0.3s ease;
-  scrollbar-width: thin; scrollbar-color: #223 #001;
-}
+  scrollbar-width: thin; scrollbar-color: #223 #001; }
 body.panel-hidden #info-panel { transform: translateX(100%); }
 #info-panel::-webkit-scrollbar { width: 5px; }
 #info-panel::-webkit-scrollbar-track { background: #010108; }
 #info-panel::-webkit-scrollbar-thumb { background: #1a2244; border-radius: 3px; }
-
-.panel-title {
-  font-size: 0.72em; font-weight: 600;
-  letter-spacing: 4px; text-transform: uppercase;
-  color: #6688ee; padding-bottom: 14px;
-  border-bottom: 1px solid rgba(70,110,200,0.25); margin-bottom: 18px;
-}
-
-.info-block {
-  margin-bottom: 20px; padding-bottom: 16px;
-  border-bottom: 1px solid rgba(255,255,255,0.05);
-}
+.panel-title { font-size: 0.72em; font-weight: 600; letter-spacing: 4px; text-transform: uppercase;
+  color: #6688ee; padding-bottom: 14px; border-bottom: 1px solid rgba(70,110,200,0.25); margin-bottom: 18px; }
+.info-block { margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,0.05); }
 .info-block:last-child { border-bottom: none; margin-bottom: 4px; }
-
-.info-block h3 {
-  font-size: 0.72em; font-weight: 500;
-  letter-spacing: 1.8px; text-transform: uppercase;
-  margin-bottom: 8px;
-  display: flex; align-items: center; gap: 9px;
-}
-.dot {
-  width: 9px; height: 9px; border-radius: 50%;
-  flex-shrink: 0; display: inline-block;
-}
-.info-block p {
-  font-size: 0.68em; line-height: 1.78; color: #8090b0;
-}
+.info-block h3 { font-size: 0.72em; font-weight: 500; letter-spacing: 1.8px; text-transform: uppercase;
+  margin-bottom: 8px; display: flex; align-items: center; gap: 9px; }
+.dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; display: inline-block; }
+.info-block p { font-size: 0.68em; line-height: 1.78; color: #8090b0; }
 .tag-list { list-style: none; margin-top: 7px; }
-.tag-list li {
-  font-size: 0.65em; line-height: 1.9; color: #6878a0;
-  display: flex; align-items: center; gap: 8px;
-}
+.tag-list li { font-size: 0.65em; line-height: 1.9; color: #6878a0; display: flex; align-items: center; gap: 8px; }
 </style>
 </head>
 <body>
 
 <div id="canvas-container"></div>
+<svg id="lbl-svg"></svg>
+<div id="lbl-overlay"></div>
 
 <div id="title-bar">
   <h1>◉ Black Sun</h1>
@@ -145,29 +118,44 @@ body.panel-hidden #info-panel { transform: translateX(100%); }
   <div class="status-row">
     <span class="status-lbl">Moon Phase</span>
     <span class="status-val" id="s-phase">Full Moon</span>
+    <canvas id="phase-icon" width="22" height="22"></canvas>
   </div>
   <div class="status-row">
     <span class="status-lbl">Sun Angle</span>
     <span class="status-val" id="s-sun">0°</span>
   </div>
   <div class="status-row">
+    <span class="status-lbl">Incidence Angle</span>
+    <span class="status-val" id="s-inc">0°</span>
+  </div>
+  <div class="status-row">
     <span class="status-lbl">BS Pulse</span>
     <span class="status-val" id="s-pulse">1.00×</span>
   </div>
+  <div class="status-row">
+    <span class="status-lbl">Field Polarity</span>
+    <span class="status-val day" id="s-polar">Positive (Day)</span>
+  </div>
+  <div id="now-box">
+    <div id="now-lbl">Now happening</div>
+    <div id="now-txt">Black Sun pulse rippling outward…</div>
+  </div>
 </div>
 
-<div id="hint">Drag to rotate &nbsp;·&nbsp; Scroll to zoom</div>
+<div id="hint">Drag to orbit &nbsp;·&nbsp; Scroll to zoom</div>
 
 <div id="controls">
   <button class="toggle-btn" data-layer="earth">Earth</button>
   <button class="toggle-btn" data-layer="blacksun">Black Sun</button>
   <button class="toggle-btn" data-layer="torus">Toroidal Field</button>
-  <button class="toggle-btn" data-layer="arcs">Energy Arcs</button>
+  <button class="toggle-btn" data-layer="beams">Energy Beams</button>
+  <button class="toggle-btn" data-layer="arcs">Field Arcs</button>
   <button class="toggle-btn" data-layer="sun">Sun (Y-Ray)</button>
   <button class="toggle-btn" data-layer="moon">Moon (X-Ray)</button>
   <button class="toggle-btn" data-layer="ether">Ether Layers</button>
   <button class="toggle-btn" data-layer="aurora">Aurora</button>
   <button class="toggle-btn" data-layer="stars">Stars</button>
+  <button class="toggle-btn" data-layer="labels">Labels</button>
 </div>
 
 <button id="panel-btn" title="Toggle info panel">INFO</button>
@@ -176,652 +164,1055 @@ body.panel-hidden #info-panel { transform: translateX(100%); }
   <div class="panel-title">◉ Black Sun — Field Components</div>
 
   <div class="info-block">
-    <h3>
-      <span class="dot" style="background:#4488ff;box-shadow:0 0 7px #4488ff"></span>
-      <span style="color:#5599ff">Black Sun — The Hidden Engine</span>
-    </h3>
-    <p>A spiraling, multi-level Tesla coil hidden beneath the Earth. Every oscillation creates angles of incidence that ripple upward through the electromagnetic field. These ripples separate into positive (neon blue) and negative (neon red) components — generating every visible celestial phenomenon. The coil is the source of all energy in this model.</p>
+    <h3><span class="dot" style="background:#4488ff;box-shadow:0 0 7px #4488ff"></span>
+    <span style="color:#5599ff">Black Sun — The Hidden Engine</span></h3>
+    <p>A spiraling, multi-level Tesla coil hidden beneath the Earth. Every oscillation creates angles of incidence that ripple upward through the electromagnetic field. These ripples separate into positive (blue) and negative (red) components, generating every visible celestial phenomenon. <strong style="color:#7a9acc">Blue arrow</strong> shows positive beam → Sun. <strong style="color:#ff6644">Red arrow</strong> shows negative beam → Moon.</p>
   </div>
 
   <div class="info-block">
-    <h3>
-      <span class="dot" style="background:#0055cc;box-shadow:0 0 7px #0055cc"></span>
-      <span style="color:#4477ee">Toroidal Field — Electromagnetic Circulation</span>
-    </h3>
-    <p>The Black Sun's energy circulates in a toroidal (doughnut-shaped) field through the planet. Blue particles (positive) flow in one direction; red particles (negative) flow in the opposite direction. Currents rise through the core, curve outward at the surface with a dominant southward vector, loop back, and return — endlessly circulating.</p>
+    <h3><span class="dot" style="background:#0055cc;box-shadow:0 0 7px #0055cc"></span>
+    <span style="color:#4477ee">Toroidal Field — Electromagnetic Circulation</span></h3>
+    <p>Energy circulates in a toroidal (doughnut) field through the planet. Blue particles (positive) flow clockwise; red (negative) counter-clockwise. Currents rise through the core, curve outward at the surface with a dominant southward vector, loop back, and return — endlessly circulating. The golden arrow indicates the southward energy vector.</p>
   </div>
 
   <div class="info-block">
-    <h3>
-      <span class="dot" style="background:#ffdd33;box-shadow:0 0 7px #ffdd33"></span>
-      <span style="color:#ffee55">Sun — Y-Ray Lens Plasma</span>
-    </h3>
-    <p>The Sun is a lens-shaped Y-ray plasma body composed of ionized helium and hydrogen. Approximately 51 km across, it hovers ~5,500 km above the surface and spirals to create day and night cycles. Daylight is ionization of the ionosphere as the Sun plasma passes overhead — not radiation from a distant fusion sphere.</p>
+    <h3><span class="dot" style="background:#ffdd33;box-shadow:0 0 7px #ffdd33"></span>
+    <span style="color:#ffee55">Sun — Y-Ray Lens Plasma</span></h3>
+    <p>The Sun is a lens-shaped Y-ray plasma body of ionized helium and hydrogen. ~51 km across, hovering ~5,500 km above the surface, spiraling to create day and night cycles. The <em>incidence angle</em> of the Black Sun's oscillation determines the Sun's position overhead. Daylight = ionosphere ionization as the Sun lens passes.</p>
   </div>
 
   <div class="info-block">
-    <h3>
-      <span class="dot" style="background:#aabbdd;box-shadow:0 0 7px #aabbdd"></span>
-      <span style="color:#ccddf0">Moon — X-Ray Plasma &amp; Conical Phases</span>
-    </h3>
-    <p>The Moon is an X-ray plasma body with its own eigenfrequency. Its phases are conical refractions of Black Sun energy — angle-dependent, not shadow-dependent:</p>
+    <h3><span class="dot" style="background:#aabbdd;box-shadow:0 0 7px #aabbdd"></span>
+    <span style="color:#ccddf0">Moon — X-Ray Plasma &amp; Conical Phases</span></h3>
+    <p>The Moon is an X-ray plasma body with its own eigenfrequency. Phases are conical refractions of Black Sun energy — angle-dependent, not shadow-dependent:</p>
     <ul class="tag-list">
-      <li><span class="dot" style="background:#fff;box-shadow:0 0 5px #fff;width:7px;height:7px"></span>Full Moon — small Black Sun orbit → opposite refractions</li>
+      <li><span class="dot" style="background:#fff;box-shadow:0 0 5px #fff;width:7px;height:7px"></span>Full Moon — small BS orbit diameter → opposite refractions</li>
       <li><span class="dot" style="background:#999;box-shadow:0 0 4px #999;width:7px;height:7px"></span>Half Moon — medium orbit → partial plasma overlay</li>
       <li><span class="dot" style="background:#333355;width:7px;height:7px"></span>New Moon — interference cone cancels refraction entirely</li>
     </ul>
   </div>
 
   <div class="info-block">
-    <h3>
-      <span class="dot" style="background:#44ffaa;box-shadow:0 0 7px #44ffaa"></span>
-      <span style="color:#55ffbb">Nested Ether Layers — Planetary Resonances</span>
-    </h3>
-    <p>Six concentric resonance shells surround Earth, each color-coded to a planetary field frequency. Energy ripples up and down through layers, imprinting plasma resonances as celestial phenomena. Retrograde planetary motion is not real orbital reversal — it is interference patterns in these nested ether fields.</p>
+    <h3><span class="dot" style="background:#44ffaa;box-shadow:0 0 7px #44ffaa"></span>
+    <span style="color:#55ffbb">Nested Ether Layers — Planetary Resonances</span></h3>
+    <p>Six concentric resonance shells, each color-coded to a planetary field frequency. Energy ripples up and down through layers, imprinting plasma resonances as celestial phenomena. Retrograde planetary motion = interference patterns in these nested fields, not real orbital reversal.</p>
     <ul class="tag-list" style="margin-top:9px">
-      <li><span class="dot" style="background:#00eeee;box-shadow:0 0 5px #0ee;width:7px;height:7px"></span>Cyan — Uranos field &nbsp;(outermost)</li>
+      <li><span class="dot" style="background:#00eeee;box-shadow:0 0 5px #0ee;width:7px;height:7px"></span>Cyan — Uranos field (outermost)</li>
       <li><span class="dot" style="background:#00ee88;box-shadow:0 0 5px #0e8;width:7px;height:7px"></span>Green — Saturn field</li>
       <li><span class="dot" style="background:#eedd00;box-shadow:0 0 5px #ed0;width:7px;height:7px"></span>Yellow — Jupiter field</li>
       <li><span class="dot" style="background:#ff3300;box-shadow:0 0 5px #f30;width:7px;height:7px"></span>Red — Mars field</li>
       <li><span class="dot" style="background:#ff88bb;box-shadow:0 0 5px #f8b;width:7px;height:7px"></span>Pink — Venus field</li>
-      <li><span class="dot" style="background:#aa44ff;box-shadow:0 0 5px #a4f;width:7px;height:7px"></span>Purple — Mercury field &nbsp;(innermost)</li>
+      <li><span class="dot" style="background:#aa44ff;box-shadow:0 0 5px #a4f;width:7px;height:7px"></span>Purple — Mercury field (innermost)</li>
     </ul>
   </div>
 
   <div class="info-block">
-    <h3>
-      <span class="dot" style="background:#44ffcc;box-shadow:0 0 7px #44ffcc"></span>
-      <span style="color:#66ffdd">Aurora Borealis — Polar Field Spill</span>
-    </h3>
-    <p>Black Sun energy spills into the ionosphere at both poles, exciting noble-gas plasma into visible curtains of light. Aurora is a direct visual signature of the electromagnetic field interacting with ionized atmospheric gases — a byproduct of the hidden engine below.</p>
+    <h3><span class="dot" style="background:#44ffcc;box-shadow:0 0 7px #44ffcc"></span>
+    <span style="color:#66ffdd">Aurora — Polar Field Spill</span></h3>
+    <p>Black Sun energy spills into the ionosphere at both poles, exciting noble-gas plasma into visible curtains of light. Green-white at lower altitudes (oxygen), blue-purple at higher altitudes (nitrogen). A direct signature of the electromagnetic field interacting with ionized atmospheric gases.</p>
   </div>
 
   <div class="info-block">
-    <h3>
-      <span class="dot" style="background:#ffffff;box-shadow:0 0 7px #fff"></span>
-      <span style="color:#ddeeff">Stars — Plasma Imprints on the Etheric Ceiling</span>
-    </h3>
-    <p>Stars are direct plasma imprints on the etheric ceiling — points where the cosmic field concentrates and persistently ionizes. Shooting stars are transient plasma concentrations: small fluctuations in the electromagnetic field temporarily manifesting as streaks. Space is not a void — it is the medium in which fields refract, concentrate, and imprint.</p>
+    <h3><span class="dot" style="background:#ffffff;box-shadow:0 0 7px #fff"></span>
+    <span style="color:#ddeeff">Stars — Plasma Imprints on the Etheric Ceiling</span></h3>
+    <p>Stars are direct plasma imprints on the etheric ceiling — points where the cosmic field concentrates and persistently ionizes. Shooting stars are transient plasma concentrations: small electromagnetic fluctuations manifesting as streaks. Space is not a void — it is the refractive medium of these fields.</p>
   </div>
 
   <div class="info-block">
-    <h3>
-      <span class="dot" style="background:#ff4400;box-shadow:0 0 7px #f40"></span>
-      <span style="color:#ff7744">Day &amp; Night — Field Polarity Cycle</span>
-    </h3>
-    <p>Day = positive field dominance: the Sun plasma ionizes the ionosphere as it spirals overhead. Night = negative field dominance: dark plasma beams from the Black Sun's negative component fill the field. Night is not merely the absence of sunlight — it is an active negative refraction event driven by the hidden engine.</p>
+    <h3><span class="dot" style="background:#ff4400;box-shadow:0 0 7px #f40"></span>
+    <span style="color:#ff7744">Day &amp; Night — Field Polarity Cycle</span></h3>
+    <p>Day = positive field dominance: the Sun plasma ionizes the ionosphere overhead. Night = negative field dominance: dark plasma beams from the Black Sun's negative component fill the field. Night is not merely the absence of sunlight — it is an active negative refraction event. Watch the terminator line on Earth as the Sun orbits.</p>
   </div>
 
   <div class="info-block">
-    <h3>
-      <span class="dot" style="background:#6688ff;box-shadow:0 0 7px #6688ff"></span>
-      <span style="color:#8899ff">Eclipses, Tides &amp; All Celestial Events</span>
-    </h3>
-    <p>Eclipses occur when Sun and Moon refraction cones perfectly overlap — one plasma formation neutralizing the other. Tides, seasons, planetary cycles — all are field interactions, resonance imprints, plasma phenomena. Every celestial body, every phase, every motion is energy, plasma, resonance, and refractive interaction from the Black Sun.</p>
+    <h3><span class="dot" style="background:#6688ff;box-shadow:0 0 7px #6688ff"></span>
+    <span style="color:#8899ff">Eclipses, Tides &amp; All Celestial Events</span></h3>
+    <p>Eclipses occur when Sun and Moon refraction cones perfectly overlap — one plasma formation neutralizing the other. Tides, seasons, planetary cycles — all are field interactions, resonance imprints, plasma phenomena. Every celestial body and every motion is energy, plasma, resonance, and refractive interaction from the Black Sun.</p>
   </div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 (function () {
-  'use strict';
+'use strict';
 
-  // ─────────────────────────────────────────────
-  // RENDERER / SCENE / CAMERA
-  // ─────────────────────────────────────────────
-  const container = document.getElementById('canvas-container');
+// ═══════════════════════════════════════════════
+// RENDERER / SCENE / CAMERA
+// ═══════════════════════════════════════════════
+const container = document.getElementById('canvas-container');
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setClearColor(0x00000a, 1);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+container.appendChild(renderer.domElement);
 
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.setClearColor(0x000005, 1);
-  container.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x00000a, 0.006);
 
-  const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(0x000005, 0.007);
-
-  const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 500);
-  const cam = { theta: 0.45, phi: 1.08, r: 30 };
-  function applyCam() {
-    camera.position.set(
-      cam.r * Math.sin(cam.phi) * Math.cos(cam.theta),
-      cam.r * Math.cos(cam.phi),
-      cam.r * Math.sin(cam.phi) * Math.sin(cam.theta)
-    );
-    camera.lookAt(0, 0, 0);
-  }
-  applyCam();
-
-  // ─────────────────────────────────────────────
-  // LIGHTS
-  // ─────────────────────────────────────────────
-  scene.add(new THREE.AmbientLight(0x0d1025, 3.5));
-
-  const sunLight = new THREE.PointLight(0xffeedd, 2.8, 120);
-  scene.add(sunLight);
-
-  const coreLight = new THREE.PointLight(0x3377ff, 5, 18);
-  scene.add(coreLight); // stays at origin (Black Sun core)
-
-  // ─────────────────────────────────────────────
-  // LAYER GROUPS
-  // ─────────────────────────────────────────────
-  const L = {};
-  ['stars', 'ether', 'earth', 'torus', 'arcs', 'blacksun', 'sun', 'moon', 'aurora'].forEach(k => {
-    L[k] = new THREE.Group();
-    scene.add(L[k]);
-  });
-
-  // ─────────────────────────────────────────────
-  // HELPERS
-  // ─────────────────────────────────────────────
-  function additiveMat(color, opacity, extra) {
-    return Object.assign(new THREE.MeshBasicMaterial({
-      color, transparent: true, opacity,
-      blending: THREE.AdditiveBlending, depthWrite: false,
-    }), extra || {});
-  }
-
-  function additiveMesh(geo, color, opacity, extra) {
-    return new THREE.Mesh(geo, additiveMat(color, opacity, extra));
-  }
-
-  function glowHalos(parent, pos, r, color, strength) {
-    for (let i = 1; i <= 3; i++) {
-      const m = additiveMesh(new THREE.SphereGeometry(r * (1 + i * 0.65), 10, 10), color, (strength * 0.35) / i);
-      if (pos) m.position.copy(pos);
-      parent.add(m);
-    }
-  }
-
-  function makeHelix(turns, maxR, height, tubeR, color, phaseOffset) {
-    const steps = turns * 60;
-    const pts = [];
-    for (let i = 0; i <= steps; i++) {
-      const t = i / steps;
-      const angle = t * Math.PI * 2 * turns + (phaseOffset || 0);
-      const r = maxR * Math.sin(t * Math.PI);
-      pts.push(new THREE.Vector3(Math.cos(angle) * r, (t - 0.5) * height, Math.sin(angle) * r));
-    }
-    const curve = new THREE.CatmullRomCurve3(pts);
-    return additiveMesh(new THREE.TubeGeometry(curve, steps * 2, tubeR, 6, false), color, 0.88);
-  }
-
-  function makeCurvedArc(startA, spanA, lift, color, tubeR) {
-    const pts = [];
-    for (let i = 0; i <= 40; i++) {
-      const t = i / 40;
-      const a = startA + t * spanA;
-      const r = 5.6 + lift * Math.sin(t * Math.PI);
-      const y = lift * 0.3 * Math.sin(t * Math.PI * 2);
-      pts.push(new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r));
-    }
-    return additiveMesh(
-      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 80, tubeR, 6, false),
-      color, 0.55
-    );
-  }
-
-  function makeVertArc(xOff, color, tubeR) {
-    const pts = [];
-    for (let i = 0; i <= 30; i++) {
-      const t = i / 30;
-      pts.push(new THREE.Vector3(xOff * Math.sin(t * Math.PI), (t - 0.5) * 14, 0));
-    }
-    return additiveMesh(
-      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 60, tubeR, 6, false),
-      color, 0.38
-    );
-  }
-
-  function makePoints(count, posFn, color, size, opacity) {
-    const geo = new THREE.BufferGeometry();
-    const arr = new Float32Array(count * 3);
-    for (let i = 0; i < count; i++) {
-      const p = posFn(i);
-      arr[i * 3] = p.x; arr[i * 3 + 1] = p.y; arr[i * 3 + 2] = p.z;
-    }
-    geo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
-    return new THREE.Points(geo, new THREE.PointsMaterial({
-      color, size, transparent: true, opacity,
-      blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true,
-    }));
-  }
-
-  function randomOnSphere(r) {
-    const phi = Math.acos(2 * Math.random() - 1);
-    const theta = Math.random() * Math.PI * 2;
-    return new THREE.Vector3(
-      r * Math.sin(phi) * Math.cos(theta),
-      r * Math.sin(phi) * Math.sin(theta),
-      r * Math.cos(phi)
-    );
-  }
-
-  // ─────────────────────────────────────────────
-  // STARS
-  // ─────────────────────────────────────────────
-  L.stars.add(makePoints(2800, () => randomOnSphere(75 + Math.random() * 15), 0xffffff, 0.18, 0.75));
-  L.stars.add(makePoints(350, () => randomOnSphere(80), 0x88aaff, 0.3, 0.55));
-  L.stars.add(makePoints(80, () => randomOnSphere(79), 0xffddaa, 0.35, 0.45));
-
-  // Shooting stars — managed dynamically
-  const shooters = [];
-  function spawnShooter() {
-    const s = randomOnSphere(72);
-    const e = s.clone().multiplyScalar(0.87);
-    const geo = new THREE.BufferGeometry().setFromPoints([s, e]);
-    const mat = new THREE.LineBasicMaterial({
-      color: 0xffffff, transparent: true, opacity: 1,
-      blending: THREE.AdditiveBlending, depthWrite: false,
-    });
-    const line = new THREE.Line(geo, mat);
-    L.stars.add(line);
-    shooters.push({ line, mat, life: 1, decay: 0.022 + Math.random() * 0.028 });
-  }
-  for (let i = 0; i < 3; i++) spawnShooter();
-
-  // ─────────────────────────────────────────────
-  // ETHER LAYERS
-  // ─────────────────────────────────────────────
-  const ETHER_DEFS = [
-    { hex: 0xaa44ff, r: 13 },  // Mercury
-    { hex: 0xff88bb, r: 17 },  // Venus
-    { hex: 0xff3300, r: 21 },  // Mars
-    { hex: 0xeecc00, r: 26 },  // Jupiter
-    { hex: 0x00ee88, r: 32 },  // Saturn
-    { hex: 0x00eeee, r: 39 },  // Uranos
-  ];
-  ETHER_DEFS.forEach(({ hex, r }) => {
-    // Translucent shell
-    const shell = additiveMesh(new THREE.SphereGeometry(r, 48, 48), hex, 0.035);
-    shell.material.side = THREE.BackSide;
-    L.ether.add(shell);
-    // Wireframe grid
-    const wf = additiveMesh(new THREE.SphereGeometry(r * 1.001, 22, 22), hex, 0.028);
-    wf.material.wireframe = true;
-    L.ether.add(wf);
-    // Equatorial ring
-    const ring = additiveMesh(new THREE.TorusGeometry(r, 0.06, 6, 110), hex, 0.2);
-    ring.material.side = THREE.DoubleSide;
-    L.ether.add(ring);
-  });
-
-  // ─────────────────────────────────────────────
-  // EARTH
-  // ─────────────────────────────────────────────
-  // Atmosphere glow
-  const atmo = additiveMesh(new THREE.SphereGeometry(6.0, 48, 48), 0x1133aa, 0.09);
-  atmo.material.side = THREE.BackSide;
-  L.earth.add(atmo);
-
-  // Main body — semi-transparent so interior Tesla coil is visible
-  const earthMesh = new THREE.Mesh(
-    new THREE.SphereGeometry(5, 64, 64),
-    new THREE.MeshPhongMaterial({
-      color: 0x0a1840, emissive: 0x010510,
-      specular: 0x1a3470, shininess: 18,
-      transparent: true, opacity: 0.4,
-    })
+const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.1, 500);
+const cam = { theta: 0.45, phi: 1.08, r: 30 };
+function applyCam() {
+  camera.position.set(
+    cam.r * Math.sin(cam.phi) * Math.cos(cam.theta),
+    cam.r * Math.cos(cam.phi),
+    cam.r * Math.sin(cam.phi) * Math.sin(cam.theta)
   );
-  L.earth.add(earthMesh);
+  camera.lookAt(0, 0, 0);
+}
+applyCam();
 
-  // Wireframe overlay
-  const ewf = additiveMesh(new THREE.SphereGeometry(5.02, 28, 28), 0x1144aa, 0.07);
-  ewf.material.wireframe = true;
-  L.earth.add(ewf);
+// ═══════════════════════════════════════════════
+// LIGHTS
+// ═══════════════════════════════════════════════
+scene.add(new THREE.AmbientLight(0x0d1025, 1.8));
 
-  // Southward vector arrow on equator surface
-  const southArrow = new THREE.ArrowHelper(
-    new THREE.Vector3(0, 0, 1).normalize(),
-    new THREE.Vector3(0, -0.4, 5.2),
-    2.8, 0xffcc00, 0.65, 0.32
-  );
-  L.earth.add(southArrow);
+// Sun light — moves with the sun model, casts shadows on Earth/Moon
+const sunLight = new THREE.PointLight(0xfff5dd, 4.5, 150);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.width = 1024;
+sunLight.shadow.mapSize.height = 1024;
+sunLight.shadow.camera.near = 1;
+sunLight.shadow.camera.far = 100;
+scene.add(sunLight);
 
-  // ─────────────────────────────────────────────
-  // BLACK SUN — MULTI-LEVEL TESLA COIL
-  // ─────────────────────────────────────────────
-  L.blacksun.add(makeHelix(10, 3.0,  9.0, 0.046, 0x0088ff, 0));
-  L.blacksun.add(makeHelix(8,  2.4,  8.0, 0.038, 0xff2200, Math.PI / 4));
-  L.blacksun.add(makeHelix(6,  1.6,  6.5, 0.032, 0x00aaff, Math.PI / 3));
-  L.blacksun.add(makeHelix(4,  0.9,  5.0, 0.026, 0xffffff, Math.PI / 6));
+// Black Sun core — blue glow from inside Earth
+const coreLight = new THREE.PointLight(0x3377ff, 6, 16);
+scene.add(coreLight);
 
-  // Vertical axis
-  L.blacksun.add(additiveMesh(new THREE.CylinderGeometry(0.025, 0.025, 12, 8), 0x4488ff, 0.22));
+// Fill light for deep shadow areas
+scene.add(new THREE.DirectionalLight(0x10203a, 0.6));
 
-  // Core sphere (pulsing)
-  const bsCore = additiveMesh(new THREE.SphereGeometry(0.22, 16, 16), 0xffffff, 1.0);
-  L.blacksun.add(bsCore);
-  glowHalos(L.blacksun, null, 0.22, 0x3366ff, 0.9);
+// ═══════════════════════════════════════════════
+// LAYER GROUPS
+// ═══════════════════════════════════════════════
+const L = {};
+['stars','ether','earth','torus','arcs','blacksun','sun','moon','aurora','beams','labels'].forEach(k => {
+  L[k] = new THREE.Group(); scene.add(L[k]);
+});
 
-  // ─────────────────────────────────────────────
-  // TOROIDAL FIELD
-  // ─────────────────────────────────────────────
-  const TR = 6.8; // torus major radius
+// ═══════════════════════════════════════════════
+// TEXTURE GENERATORS
+// ═══════════════════════════════════════════════
 
-  // Static torus rings
-  [
-    { R: TR,   r: 0.07,  col: 0x0066ff, op: 0.50, rx: 0,           rz: 0 },
-    { R: TR,   r: 0.055, col: 0xff2200, op: 0.35, rx: 0,           rz:  Math.PI / 7 },
-    { R: 6.25, r: 0.06,  col: 0x0044cc, op: 0.28, rx:  Math.PI / 8, rz: 0 },
-    { R: 7.15, r: 0.04,  col: 0x002299, op: 0.18, rx: -Math.PI / 10, rz: Math.PI / 8 },
-  ].forEach(({ R, r, col, op, rx, rz }) => {
-    const m = additiveMesh(new THREE.TorusGeometry(R, r, 10, 100), col, op);
-    m.material.side = THREE.DoubleSide;
-    m.rotation.x = rx; m.rotation.z = rz;
-    L.torus.add(m);
-  });
+// ── Earth texture via procedural noise ──
+function makeEarthTexture() {
+  const W = 1024, H = 512;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d');
+  const img = ctx.createImageData(W, H);
 
-  // Meridian rings (field lines through poles)
-  for (let i = 0; i < 8; i++) {
-    const m = additiveMesh(new THREE.TorusGeometry(6.5, 0.024, 6, 80), i % 2 ? 0xcc2200 : 0x0055cc, 0.18);
-    m.material.side = THREE.DoubleSide;
-    m.rotation.y = (i / 8) * Math.PI;
-    m.rotation.x = Math.PI / 2;
-    L.torus.add(m);
+  // Build low-res noise grid (deterministic seed via sin-hash — standard technique
+  //   for generating repeatable pseudo-random values without a PRNG library)
+  const NW = 96, NH = 48;
+  const grid = new Float32Array(NW * NH);
+  for (let i = 0; i < grid.length; i++) {
+    grid[i] = Math.abs((Math.sin(i * 127.1 + 311.7) * 43758.5453) % 1);
   }
 
-  // ── Animated particle flow ──
-  const NF = 700; // particles per polarity
-  const FLOW_R = 6.8, FLOW_TR = 1.55;
-
-  function makeFlowCloud(color) {
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NF * 3), 3));
-    const pts = new THREE.Points(geo, new THREE.PointsMaterial({
-      color, size: 0.09, transparent: true, opacity: 0.65,
-      blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true,
-    }));
-    L.torus.add(pts);
-    return { pts, geo, phase: Float32Array.from({ length: NF }, () => Math.random() * Math.PI * 2),
-             tubeA: Float32Array.from({ length: NF }, () => Math.random() * Math.PI * 2),
-             spd:   Float32Array.from({ length: NF }, () => 0.22 + Math.random() * 0.38) };
+  function bilinear(nx, ny) {
+    const ix = Math.floor(nx) | 0, iy = Math.floor(ny) | 0;
+    const fx = nx - ix, fy = ny - iy;
+    const ix1 = (ix + 1) % NW, iy1 = (iy + 1) % NH;
+    const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+    const a = grid[iy * NW + ix], b = grid[iy * NW + ix1];
+    const c = grid[iy1 * NW + ix], d = grid[iy1 * NW + ix1];
+    return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+  }
+  function fbm(nx, ny) {
+    return bilinear(nx,     ny)     * 0.500
+         + bilinear(nx*2.1 + 0.5,  ny*2.1 + 0.7)  * 0.250
+         + bilinear(nx*4.3 + 1.1,  ny*4.3 + 0.3)  * 0.125
+         + bilinear(nx*8.7 + 2.3,  ny*8.7 + 1.7)  * 0.0625;
   }
 
-  const posCloud = makeFlowCloud(0x0099ff);
-  const negCloud = makeFlowCloud(0xff2200);
+  for (let j = 0; j < H; j++) {
+    const lat = (j / H) * 180 - 90;
+    const absLat = Math.abs(lat);
+    for (let i = 0; i < W; i++) {
+      const nx = (i / W) * NW;
+      const ny = (j / H) * NH;
+      const h = fbm(nx, ny);
+      const k = (j * W + i) * 4;
 
-  // ─────────────────────────────────────────────
-  // ENERGY ARCS
-  // ─────────────────────────────────────────────
-  const arcMeshes = []; // stored for opacity animation
+      const isIce  = absLat > 70;
+      const isLand = !isIce && h > 0.502;
 
-  // Positive (blue) horizontal arcs
-  for (let i = 0; i < 6; i++) {
-    const m = makeCurvedArc(i * Math.PI / 3, Math.PI, 1.2 + Math.random() * 0.8, 0x0088ff, 0.035);
-    L.arcs.add(m); arcMeshes.push({ mesh: m, base: 0.55 });
-  }
-  // Negative (red) horizontal arcs
-  for (let i = 0; i < 4; i++) {
-    const m = makeCurvedArc(i * Math.PI / 2 + Math.PI / 4, Math.PI * 1.1, 1.8 + Math.random(), 0xff2200, 0.03);
-    L.arcs.add(m); arcMeshes.push({ mesh: m, base: 0.45 });
-  }
-  // Vertical arcs (pole to pole)
-  const va1 = makeVertArc( 2.0, 0x0066ff, 0.042); L.arcs.add(va1); arcMeshes.push({ mesh: va1, base: 0.38 });
-  const va2 = makeVertArc(-2.0, 0x0066ff, 0.042); L.arcs.add(va2); arcMeshes.push({ mesh: va2, base: 0.38 });
-  const va3 = makeVertArc( 1.2, 0xff2200, 0.034); L.arcs.add(va3); arcMeshes.push({ mesh: va3, base: 0.32 });
-
-  // ─────────────────────────────────────────────
-  // SUN — LENS-SHAPED Y-RAY PLASMA
-  // ─────────────────────────────────────────────
-  const SUN_R = 13;
-  const sunGroup = new THREE.Group();
-  L.sun.add(sunGroup);
-
-  // Lens body (oblate spheroid via scale)
-  const sunBody = additiveMesh(new THREE.SphereGeometry(1.9, 32, 32), 0xffee44, 0.92);
-  sunBody.scale.set(1, 0.38, 1);
-  sunGroup.add(sunBody);
-
-  // Glow halos
-  for (let i = 1; i <= 4; i++) {
-    const g = additiveMesh(new THREE.SphereGeometry(1.9 * (1 + i * 0.55), 14, 14),
-      i <= 2 ? 0xffcc22 : 0xff8800, 0.14 / i);
-    g.scale.set(1, 0.38, 1);
-    sunGroup.add(g);
-  }
-
-  // Corona ring
-  const corona = additiveMesh(new THREE.TorusGeometry(2.35, 0.3, 8, 70), 0xff9900, 0.12);
-  corona.material.side = THREE.DoubleSide;
-  corona.rotation.x = Math.PI / 2;
-  sunGroup.add(corona);
-
-  // Ionisation scatter (particles beneath)
-  const sunScatter = makePoints(300,
-    (i) => new THREE.Vector3((Math.random() - 0.5) * 6, -(0.5 + Math.random() * 2), (Math.random() - 0.5) * 6),
-    0xffee88, 0.12, 0.4
-  );
-  sunGroup.add(sunScatter);
-
-  // ─────────────────────────────────────────────
-  // MOON — X-RAY PLASMA WITH PHASES
-  // ─────────────────────────────────────────────
-  const MOON_R = 8.5;
-  const moonGroup = new THREE.Group();
-  L.moon.add(moonGroup);
-
-  const moonBody = new THREE.Mesh(
-    new THREE.SphereGeometry(0.82, 32, 32),
-    new THREE.MeshPhongMaterial({
-      color: 0xaabbdd, emissive: 0x010610,
-      specular: 0x334466, shininess: 8,
-      transparent: true, opacity: 0.95,
-    })
-  );
-  moonGroup.add(moonBody);
-
-  // Plasma glow
-  for (let i = 1; i <= 3; i++) {
-    moonGroup.add(additiveMesh(new THREE.SphereGeometry(0.82 * (1 + i * 0.45), 14, 14), 0x7788bb, 0.1 / i));
-  }
-
-  // ─────────────────────────────────────────────
-  // AURORA BOREALIS (both poles)
-  // ─────────────────────────────────────────────
-  function buildAurora(isNorth) {
-    const grp = new THREE.Group();
-    const sign = isNorth ? 1 : -1;
-    const baseColor  = isNorth ? 0x00ff88 : 0x0088ff;
-    const accentColor = isNorth ? 0x00ddff : 0x44ffaa;
-
-    // Particle curtain
-    grp.add(makePoints(700, () => {
-      const a = Math.random() * Math.PI * 2;
-      const rr = 4.5 + Math.random() * 1.8;
-      const yy = sign * (5.0 + Math.random() * 3.5);
-      return new THREE.Vector3(Math.cos(a) * rr, yy, Math.sin(a) * rr);
-    }, baseColor, 0.13, 0.55));
-
-    // Curtain tubes
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2;
-      const pts = [];
-      for (let j = 0; j <= 20; j++) {
-        const tt = j / 20;
-        const rr = 4.4 + Math.sin(tt * Math.PI) * 0.6;
-        pts.push(new THREE.Vector3(Math.cos(a) * rr, sign * (5.0 + tt * 2.8), Math.sin(a) * rr));
-      }
-      grp.add(additiveMesh(
-        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 20, 0.055, 6, false),
-        i % 2 === 0 ? baseColor : accentColor, 0.35
-      ));
-    }
-    return grp;
-  }
-
-  L.aurora.add(buildAurora(true));
-  L.aurora.add(buildAurora(false));
-
-  // ─────────────────────────────────────────────
-  // TOGGLE BUTTONS
-  // ─────────────────────────────────────────────
-  document.querySelectorAll('.toggle-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const key = btn.dataset.layer;
-      if (!L[key]) return;
-      L[key].visible = !L[key].visible;
-      btn.classList.toggle('off', !L[key].visible);
-    });
-  });
-
-  document.getElementById('panel-btn').addEventListener('click', () => {
-    document.body.classList.toggle('panel-hidden');
-  });
-
-  // ─────────────────────────────────────────────
-  // MOUSE / TOUCH ORBIT + SCROLL ZOOM
-  // ─────────────────────────────────────────────
-  let dragging = false, lastX = 0, lastY = 0;
-
-  renderer.domElement.addEventListener('mousedown', e => { dragging = true; lastX = e.clientX; lastY = e.clientY; });
-  window.addEventListener('mouseup', () => { dragging = false; });
-  window.addEventListener('mousemove', e => {
-    if (!dragging) return;
-    cam.theta -= (e.clientX - lastX) * 0.005;
-    cam.phi    = Math.max(0.08, Math.min(Math.PI - 0.08, cam.phi + (e.clientY - lastY) * 0.005));
-    lastX = e.clientX; lastY = e.clientY;
-    applyCam();
-  });
-
-  renderer.domElement.addEventListener('touchstart', e => {
-    if (e.touches.length === 0) return;
-    dragging = true; lastX = e.touches[0].clientX; lastY = e.touches[0].clientY;
-  }, { passive: true });
-  window.addEventListener('touchend', () => { dragging = false; });
-  window.addEventListener('touchmove', e => {
-    if (!dragging || e.touches.length === 0) return;
-    e.preventDefault();
-    cam.theta -= (e.touches[0].clientX - lastX) * 0.005;
-    cam.phi    = Math.max(0.08, Math.min(Math.PI - 0.08, cam.phi + (e.touches[0].clientY - lastY) * 0.005));
-    lastX = e.touches[0].clientX; lastY = e.touches[0].clientY;
-    applyCam();
-  }, { passive: false });
-
-  window.addEventListener('wheel', e => {
-    cam.r = Math.max(9, Math.min(85, cam.r + e.deltaY * 0.05));
-    applyCam();
-  }, { passive: true });
-
-  // ─────────────────────────────────────────────
-  // RESIZE
-  // ─────────────────────────────────────────────
-  window.addEventListener('resize', () => {
-    camera.aspect = window.innerWidth / window.innerHeight;
-    camera.updateProjectionMatrix();
-    renderer.setSize(window.innerWidth, window.innerHeight);
-  });
-
-  // ─────────────────────────────────────────────
-  // ANIMATION LOOP
-  // ─────────────────────────────────────────────
-  const MOON_PHASES = ['Full Moon', '1st Quarter', 'New Moon', '3rd Quarter'];
-  let elapsed = 0;
-  let lastTime = performance.now();
-
-  function animate() {
-    requestAnimationFrame(animate);
-    const now = performance.now();
-    const dt = Math.min((now - lastTime) / 1000, 0.05);
-    lastTime = now;
-    elapsed += dt;
-    const t = elapsed;
-
-    // ── Black Sun pulse & rotation ──
-    L.blacksun.rotation.y = t * 0.28;
-    const pulse = 0.82 + 0.18 * Math.sin(t * 2.6);
-    bsCore.scale.setScalar(pulse);
-    coreLight.intensity = 4.0 + 2.0 * Math.sin(t * 2.6);
-    document.getElementById('s-pulse').textContent = pulse.toFixed(2) + '×';
-
-    // ── Toroidal field particle flow ──
-    L.torus.rotation.y = t * 0.04;
-
-    function updateCloud(cloud, dir) {
-      const arr = cloud.geo.attributes.position.array;
-      for (let i = 0; i < NF; i++) {
-        cloud.phase[i] += dir * cloud.spd[i] * 0.022;
-        cloud.tubeA[i] += cloud.spd[i] * 0.028;
-        const pa = cloud.phase[i], ta = cloud.tubeA[i];
-        const rr = FLOW_R + FLOW_TR * 0.42 * Math.cos(ta);
-        arr[i * 3]     = rr * Math.cos(pa);
-        arr[i * 3 + 1] = FLOW_TR * 0.42 * Math.sin(ta);
-        arr[i * 3 + 2] = rr * Math.sin(pa);
-      }
-      cloud.geo.attributes.position.needsUpdate = true;
-    }
-    updateCloud(posCloud,  1);
-    updateCloud(negCloud, -1);
-
-    // ── Sun orbit ──
-    const sunAngle = t * 0.18;
-    sunGroup.position.set(
-      Math.cos(sunAngle) * SUN_R,
-      Math.sin(sunAngle * 0.28) * 2.2,
-      Math.sin(sunAngle) * SUN_R
-    );
-    sunLight.position.copy(sunGroup.position);
-    sunGroup.rotation.y = -sunAngle * 0.5;
-    document.getElementById('s-sun').textContent = Math.round(((sunAngle % (Math.PI * 2)) / (Math.PI * 2)) * 360) + '°';
-
-    // ── Moon orbit ──
-    const moonAngle = t * 0.55 + Math.PI;
-    moonGroup.position.set(
-      Math.cos(moonAngle) * MOON_R,
-      Math.sin(moonAngle * 0.2) * MOON_R * 0.1,
-      Math.sin(moonAngle) * MOON_R
-    );
-    // Phase index from angle difference between Sun and Moon
-    const phaseRaw = ((moonAngle - sunAngle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
-    const phaseIdx = Math.floor((phaseRaw / (Math.PI * 2)) * 4) % 4;
-    document.getElementById('s-phase').textContent = MOON_PHASES[phaseIdx];
-
-    // ── Ether layer shimmer ──
-    L.ether.rotation.y = t * 0.008;
-    L.ether.children.forEach((child, i) => {
-      if (child.material) {
-        const isWire  = child.material.wireframe;
-        const isTorus = child.geometry && child.geometry.type === 'TorusGeometry';
-        const base = isTorus ? 0.20 : isWire ? 0.028 : 0.035;
-        child.material.opacity = base * (0.75 + 0.25 * Math.sin(t * 0.45 + i * 0.38));
-      }
-    });
-
-    // ── Energy arcs pulse ──
-    arcMeshes.forEach(({ mesh, base }, i) => {
-      mesh.material.opacity = base * (0.45 + 0.55 * Math.abs(Math.sin(t * 1.3 + i * 0.6)));
-    });
-
-    // ── Aurora shimmer ──
-    L.aurora.children.forEach((aGrp, gi) => {
-      if (!(aGrp instanceof THREE.Group)) return;
-      aGrp.children.forEach((child, ci) => {
-        if (child.material && child.material.opacity !== undefined) {
-          const base = child.type === 'Points' ? 0.55 : 0.35;
-          child.material.opacity = base * (0.5 + 0.5 * Math.sin(t * 2.2 + ci * 0.9 + gi * 1.7));
+      if (isIce) {
+        const f = Math.min(1, (absLat - 70) / 20);
+        img.data[k]   = 185 + (f * 70) | 0;
+        img.data[k+1] = 195 + (f * 60) | 0;
+        img.data[k+2] = 210 + (f * 45) | 0;
+      } else if (isLand) {
+        const e = (h - 0.502) / 0.498;
+        // Secondary high-frequency noise for desert/jungle distribution within equatorial band
+        const dryN = Math.abs((Math.sin(i * 83.7 + j * 57.3) * 31.4) % 1);
+        if (absLat > 55) {
+          // Boreal / tundra
+          img.data[k]   = (80 + e * 60) | 0;
+          img.data[k+1] = (80 + e * 40) | 0;
+          img.data[k+2] = (55 + e * 50) | 0;
+        } else if (absLat > 35) {
+          // Temperate green
+          img.data[k]   = (38 + e * 80) | 0;
+          img.data[k+1] = (68 + e * 45) | 0;
+          img.data[k+2] = (22 + e * 55) | 0;
+        } else if (dryN > 0.55) {
+          // Desert / savanna
+          img.data[k]   = (185 + e * 35) | 0;
+          img.data[k+1] = (148 + e * 25) | 0;
+          img.data[k+2] = (75  + e * 35) | 0;
+        } else {
+          // Jungle / tropical
+          img.data[k]   = (22 + e * 75) | 0;
+          img.data[k+1] = (70 + e * 40) | 0;
+          img.data[k+2] = (14 + e * 45) | 0;
         }
-      });
-    });
-
-    // ── Shooting stars ──
-    if (shooters.length < 8 && Math.random() < 0.004) spawnShooter();
-    for (let i = shooters.length - 1; i >= 0; i--) {
-      const s = shooters[i];
-      s.life -= s.decay;
-      s.mat.opacity = Math.max(0, s.life * 0.9);
-      if (s.life <= 0) {
-        L.stars.remove(s.line);
-        s.line.geometry.dispose();
-        s.line.material.dispose();
-        shooters.splice(i, 1);
+        // Mountain snow on high elevation
+        if (e > 0.72) {
+          const sf = (e - 0.72) / 0.28;
+          img.data[k]   = (img.data[k]   + sf * (225 - img.data[k]))   | 0;
+          img.data[k+1] = (img.data[k+1] + sf * (228 - img.data[k+1])) | 0;
+          img.data[k+2] = (img.data[k+2] + sf * (232 - img.data[k+2])) | 0;
+        }
+      } else {
+        // Ocean — depth by height
+        const d = h / 0.502;
+        img.data[k]   = (6  + d * 14) | 0;
+        img.data[k+1] = (22 + d * 55) | 0;
+        img.data[k+2] = (62 + d * 75) | 0;
+        // Shallow reef tint near land edge
+        if (h > 0.46) {
+          img.data[k+1] = Math.min(255, img.data[k+1] + ((h - 0.46) / 0.04 * 28) | 0);
+        }
       }
+      img.data[k+3] = 255;
     }
+  }
+  ctx.putImageData(img, 0, 0);
+  return new THREE.CanvasTexture(cv);
+}
 
-    renderer.render(scene, camera);
+// ── City-lights texture (night-side) ──
+function makeCityLightsTexture() {
+  const W = 512, H = 256;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(255,220,100,0.85)';
+  for (let i = 0; i < 1800; i++) {
+    const x = Math.random() * W, y = Math.random() * H;
+    const lat = Math.abs((y / H) * 180 - 90);
+    const sz = 0.3 + Math.random() * 0.9;
+    // Cluster cities at mid-latitudes
+    if (lat < 65 && lat > 10 && Math.random() < 0.55) {
+      ctx.beginPath(); ctx.arc(x, y, sz, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  // Larger bright spots representing dense city clusters across major continents
+  // (E.g. East Asia, Europe, North America east coast, India, Middle East)
+  ctx.fillStyle = 'rgba(255,240,160,0.9)';
+  [[450,100],[460,108],[380,105],[260,110],[290,115],[310,120],[195,125],[185,118],
+   [150,115],[155,125],[200,130],[250,135],[430,90],[420,95]].forEach(([x,y]) => {
+    ctx.beginPath(); ctx.arc(x*(W/512), y*(H/256), 1.5, 0, Math.PI * 2); ctx.fill();
+  });
+  return new THREE.CanvasTexture(cv);
+}
+
+// ── Cloud texture ──
+function makeCloudTexture() {
+  const W = 512, H = 256;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d');
+  const img = ctx.createImageData(W, H);
+  const NW2 = 64, NH2 = 32;
+  const cg = new Float32Array(NW2 * NH2);
+  for (let i = 0; i < cg.length; i++) cg[i] = Math.abs((Math.sin(i * 211.3 + 119.7) * 58321.0) % 1);
+  function cbi(nx, ny) {
+    const ix = Math.floor(nx) | 0, iy = Math.floor(ny) | 0;
+    const fx = nx - ix, fy = ny - iy;
+    const ix1 = (ix+1)%NW2, iy1 = (iy+1)%NH2;
+    const ux = fx*fx*(3-2*fx), uy = fy*fy*(3-2*fy);
+    const a = cg[iy*NW2+ix], b = cg[iy*NW2+ix1];
+    const c = cg[iy1*NW2+ix], d = cg[iy1*NW2+ix1];
+    return a+(b-a)*ux+(c-a)*uy+(a-b-c+d)*ux*uy;
+  }
+  for (let j = 0; j < H; j++) {
+    for (let i = 0; i < W; i++) {
+      const nx = (i/W)*NW2, ny = (j/H)*NH2;
+      const v = cbi(nx,ny)*0.5 + cbi(nx*2.1+0.4, ny*2.1+0.6)*0.3 + cbi(nx*4.2+1.2, ny*4.2+0.9)*0.2;
+      const k = (j*W+i)*4;
+      img.data[k] = img.data[k+1] = img.data[k+2] = 240;
+      img.data[k+3] = v > 0.55 ? Math.min(230, ((v - 0.55) / 0.45) * 200) | 0 : 0;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return new THREE.CanvasTexture(cv);
+}
+
+// ── Moon texture (craters + mare) ──
+function makeMoonTexture() {
+  const W = 512, H = 512;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d');
+  const img = ctx.createImageData(W, H);
+
+  const NW3 = 32, NH3 = 32;
+  const mg = new Float32Array(NW3 * NH3);
+  for (let i = 0; i < mg.length; i++) mg[i] = Math.abs((Math.sin(i * 97.3 + 53.7) * 39274.1) % 1);
+  function mbi(nx, ny) {
+    const ix = Math.floor(nx)|0, iy = Math.floor(ny)|0;
+    const fx = nx-ix, fy = ny-iy;
+    const ix1=(ix+1)%NW3, iy1=(iy+1)%NH3;
+    const ux=fx*fx*(3-2*fx), uy=fy*fy*(3-2*fy);
+    const a=mg[iy*NW3+ix], b=mg[iy*NW3+ix1];
+    const c=mg[iy1*NW3+ix], d=mg[iy1*NW3+ix1];
+    return a+(b-a)*ux+(c-a)*uy+(a-b-c+d)*ux*uy;
+  }
+  for (let j = 0; j < H; j++) {
+    for (let i = 0; i < W; i++) {
+      const nx = (i/W)*NW3, ny = (j/H)*NH3;
+      const v = mbi(nx,ny)*0.55 + mbi(nx*2.1+0.3, ny*2.1+0.5)*0.28 + mbi(nx*4.2+0.9, ny*4.2+1.1)*0.17;
+      const base = 60 + v * 115;
+      const k = (j*W+i)*4;
+      img.data[k] = img.data[k+1] = img.data[k+2] = Math.min(255, base | 0);
+      img.data[k+3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+
+  // Mare regions (dark lava plains — approx. positions of major lunar maria)
+  // [centerX, centerY, radiusX, radiusY] in 512×512 texture space
+  // e.g. Mare Tranquillitatis, Mare Serenitatis, Oceanus Procellarum, Mare Imbrium, Mare Crisium
+  ctx.fillStyle = 'rgba(30,28,32,0.45)';
+  [[180,200,80,50],[260,180,65,40],[320,250,55,35],[100,280,70,42],[360,150,48,30]].forEach(([x,y,rx,ry]) => {
+    ctx.beginPath(); ctx.ellipse(x,y,rx,ry,Math.random()*Math.PI,0,Math.PI*2); ctx.fill();
+  });
+
+  // Craters (large)
+  for (let i = 0; i < 120; i++) {
+    const cx = Math.random()*W, cy = Math.random()*H;
+    const r = i < 15 ? 8 + Math.random()*22 : 2 + Math.random()*7;
+    const gr = ctx.createRadialGradient(cx,cy,0,cx,cy,r);
+    gr.addColorStop(0,   'rgba(28,26,30,0.75)');
+    gr.addColorStop(0.65,'rgba(45,43,48,0.4)');
+    gr.addColorStop(1,   'rgba(100,98,102,0.08)');
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle = `rgba(165,160,155,${0.2+Math.random()*0.3})`;
+    ctx.lineWidth = Math.max(0.4, r * 0.1);
+    ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2); ctx.stroke();
+  }
+  return new THREE.CanvasTexture(cv);
+}
+
+// ═══════════════════════════════════════════════
+// HELPERS
+// ═══════════════════════════════════════════════
+function additiveMat(color, opacity, extra) {
+  return Object.assign(new THREE.MeshBasicMaterial({
+    color, transparent: true, opacity,
+    blending: THREE.AdditiveBlending, depthWrite: false,
+  }), extra || {});
+}
+function additiveMesh(geo, color, opacity, extra) {
+  return new THREE.Mesh(geo, additiveMat(color, opacity, extra));
+}
+function makePoints(count, posFn, color, size, opacity) {
+  const geo = new THREE.BufferGeometry();
+  const arr = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    const p = posFn(i); arr[i*3]=p.x; arr[i*3+1]=p.y; arr[i*3+2]=p.z;
+  }
+  geo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+  return new THREE.Points(geo, new THREE.PointsMaterial({
+    color, size, transparent: true, opacity,
+    blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true,
+  }));
+}
+function randomOnSphere(r) {
+  const phi = Math.acos(2 * Math.random() - 1), theta = Math.random() * Math.PI * 2;
+  return new THREE.Vector3(r*Math.sin(phi)*Math.cos(theta), r*Math.sin(phi)*Math.sin(theta), r*Math.cos(phi));
+}
+function makeHelix(turns, maxR, height, tubeR, color, phaseOffset) {
+  const steps = turns * 60, pts = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const angle = t * Math.PI * 2 * turns + (phaseOffset || 0);
+    const r = maxR * Math.sin(t * Math.PI);
+    pts.push(new THREE.Vector3(Math.cos(angle)*r, (t-0.5)*height, Math.sin(angle)*r));
+  }
+  return additiveMesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), steps*2, tubeR, 6, false), color, 0.9);
+}
+
+// ═══════════════════════════════════════════════
+// STARS
+// ═══════════════════════════════════════════════
+L.stars.add(makePoints(3000, () => randomOnSphere(75 + Math.random()*15), 0xffffff, 0.18, 0.8));
+L.stars.add(makePoints(400,  () => randomOnSphere(80), 0x88aaff, 0.28, 0.6));
+L.stars.add(makePoints(90,   () => randomOnSphere(79), 0xffddaa, 0.34, 0.5));
+
+// Shooting stars
+const shooters = [];
+function spawnShooter() {
+  const s = randomOnSphere(72), e = s.clone().multiplyScalar(0.86);
+  const geo = new THREE.BufferGeometry().setFromPoints([s, e]);
+  const mat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1,
+    blending: THREE.AdditiveBlending, depthWrite: false });
+  const line = new THREE.Line(geo, mat);
+  L.stars.add(line);
+  shooters.push({ line, mat, life: 1, decay: 0.02 + Math.random() * 0.03 });
+}
+for (let i = 0; i < 3; i++) spawnShooter();
+
+// ═══════════════════════════════════════════════
+// ETHER LAYERS
+// ═══════════════════════════════════════════════
+const ETHER_DEFS = [
+  { hex: 0xaa44ff, r: 13, name: 'Mercury' },
+  { hex: 0xff88bb, r: 17, name: 'Venus'   },
+  { hex: 0xff3300, r: 21, name: 'Mars'    },
+  { hex: 0xeecc00, r: 26, name: 'Jupiter' },
+  { hex: 0x00ee88, r: 32, name: 'Saturn'  },
+  { hex: 0x00eeee, r: 39, name: 'Uranos'  },
+];
+ETHER_DEFS.forEach(({ hex, r }) => {
+  const shell = additiveMesh(new THREE.SphereGeometry(r, 48, 48), hex, 0.03);
+  shell.material.side = THREE.BackSide; L.ether.add(shell);
+  const wf = additiveMesh(new THREE.SphereGeometry(r*1.001, 20, 20), hex, 0.025);
+  wf.material.wireframe = true; L.ether.add(wf);
+  const ring = additiveMesh(new THREE.TorusGeometry(r, 0.055, 6, 110), hex, 0.18);
+  ring.material.side = THREE.DoubleSide; L.ether.add(ring);
+});
+
+// ═══════════════════════════════════════════════
+// EARTH + CLOUDS + NIGHT LIGHTS
+// ═══════════════════════════════════════════════
+const earthTex   = makeEarthTexture();
+const nightTex   = makeCityLightsTexture();
+const cloudTex   = makeCloudTexture();
+
+// Atmosphere glow (BackSide, large)
+const atmo = additiveMesh(new THREE.SphereGeometry(6.15, 48, 48), 0x1133bb, 0.12);
+atmo.material.side = THREE.BackSide; L.earth.add(atmo);
+
+// Thin blue atmosphere rim
+const atmRim = additiveMesh(new THREE.SphereGeometry(5.12, 48, 48), 0x2255dd, 0.06);
+atmRim.material.side = THREE.BackSide; L.earth.add(atmRim);
+
+// Earth body — realistic texture, semi-transparent so coil glows through
+const earthMesh = new THREE.Mesh(
+  new THREE.SphereGeometry(5, 64, 64),
+  new THREE.MeshPhongMaterial({
+    map: earthTex,
+    specular: 0x334466, shininess: 25,
+    emissive: 0x020510, emissiveIntensity: 0.12,
+    transparent: true, opacity: 0.88,
+  })
+);
+earthMesh.castShadow = true; earthMesh.receiveShadow = true;
+L.earth.add(earthMesh);
+
+// City lights — visible only on dark side (additive blending)
+const nightMesh = new THREE.Mesh(
+  new THREE.SphereGeometry(5.005, 64, 64),
+  new THREE.MeshBasicMaterial({
+    map: nightTex, transparent: true, opacity: 0.45,
+    blending: THREE.AdditiveBlending, depthWrite: false,
+  })
+);
+L.earth.add(nightMesh);
+
+// Clouds — thin rotating shell
+const cloudMesh = new THREE.Mesh(
+  new THREE.SphereGeometry(5.08, 48, 48),
+  new THREE.MeshPhongMaterial({
+    map: cloudTex, transparent: true, opacity: 0.55,
+    blending: THREE.NormalBlending, depthWrite: false,
+  })
+);
+L.earth.add(cloudMesh);
+
+// Southward energy vector
+const southArrow = new THREE.ArrowHelper(
+  new THREE.Vector3(0, 0, 1).normalize(),
+  new THREE.Vector3(0, -0.4, 5.2),
+  2.8, 0xffcc00, 0.65, 0.32
+);
+L.earth.add(southArrow);
+
+// ═══════════════════════════════════════════════
+// BLACK SUN — MULTI-LEVEL TESLA COIL
+// ═══════════════════════════════════════════════
+L.blacksun.add(makeHelix(10, 3.0, 9.0, 0.048, 0x0088ff, 0));
+L.blacksun.add(makeHelix(8,  2.4, 8.0, 0.040, 0xff2200, Math.PI / 4));
+L.blacksun.add(makeHelix(6,  1.6, 6.5, 0.033, 0x00aaff, Math.PI / 3));
+L.blacksun.add(makeHelix(4,  0.9, 5.0, 0.027, 0xffffff, Math.PI / 6));
+// Axis rod
+L.blacksun.add(additiveMesh(new THREE.CylinderGeometry(0.022, 0.022, 12, 8), 0x4488ff, 0.25));
+// Core sphere (pulsing, visible through Earth)
+const bsCore = additiveMesh(new THREE.SphereGeometry(0.28, 16, 16), 0xffffff, 1.0);
+L.blacksun.add(bsCore);
+for (let i = 1; i <= 4; i++) {
+  const g = additiveMesh(new THREE.SphereGeometry(0.28*(1+i*0.7), 10, 10), 0x3366ff, 0.8/i);
+  L.blacksun.add(g);
+}
+
+// ═══════════════════════════════════════════════
+// TOROIDAL FIELD
+// ═══════════════════════════════════════════════
+const TR = 6.8;
+[
+  { R: TR,   r: 0.07,  col: 0x0066ff, op: 0.50, rx: 0,             rz: 0 },
+  { R: TR,   r: 0.055, col: 0xff2200, op: 0.35, rx: 0,             rz: Math.PI/7 },
+  { R: 6.25, r: 0.055, col: 0x0044cc, op: 0.28, rx:  Math.PI/8,   rz: 0 },
+  { R: 7.15, r: 0.038, col: 0x002299, op: 0.18, rx: -Math.PI/10,  rz: Math.PI/8 },
+].forEach(({ R, r, col, op, rx, rz }) => {
+  const m = additiveMesh(new THREE.TorusGeometry(R, r, 10, 100), col, op);
+  m.material.side = THREE.DoubleSide; m.rotation.x = rx; m.rotation.z = rz;
+  L.torus.add(m);
+});
+for (let i = 0; i < 8; i++) {
+  const m = additiveMesh(new THREE.TorusGeometry(6.5, 0.022, 6, 80), i%2 ? 0xcc2200 : 0x0055cc, 0.18);
+  m.material.side = THREE.DoubleSide; m.rotation.y = (i/8)*Math.PI; m.rotation.x = Math.PI/2;
+  L.torus.add(m);
+}
+
+// Particle flow clouds
+const NF = 700, FLOW_R = 6.8, FLOW_TR = 1.55;
+function makeFlowCloud(color) {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NF*3), 3));
+  const pts = new THREE.Points(geo, new THREE.PointsMaterial({
+    color, size: 0.09, transparent: true, opacity: 0.65,
+    blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true,
+  }));
+  L.torus.add(pts);
+  return { pts, geo,
+    phase: Float32Array.from({length:NF}, () => Math.random()*Math.PI*2),
+    tubeA: Float32Array.from({length:NF}, () => Math.random()*Math.PI*2),
+    spd:   Float32Array.from({length:NF}, () => 0.22 + Math.random()*0.38) };
+}
+const posCloud = makeFlowCloud(0x0099ff);
+const negCloud = makeFlowCloud(0xff2200);
+
+// ═══════════════════════════════════════════════
+// ENERGY REFRACTION BEAMS  (Black Sun → Sun, → Moon)
+// ═══════════════════════════════════════════════
+// Positive beam (blue) → Sun
+const posBuf = new THREE.BufferGeometry();
+posBuf.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
+const posBeam = new THREE.Line(posBuf, new THREE.LineBasicMaterial({
+  color: 0x4499ff, transparent: true, opacity: 0.5,
+  blending: THREE.AdditiveBlending, depthWrite: false,
+}));
+L.beams.add(posBeam);
+// Glow tube around positive beam (updated geometry each frame is expensive,
+//  so we use ArrowHelper which handles direction automatically)
+const posArrow = new THREE.ArrowHelper(
+  new THREE.Vector3(1,0,0), new THREE.Vector3(0,0,0),
+  12, 0x2288ff, 1.2, 0.4
+);
+posArrow.line.material.transparent = true;
+posArrow.line.material.opacity = 0.55;
+posArrow.line.material.blending = THREE.AdditiveBlending;
+posArrow.line.material.depthWrite = false;
+posArrow.cone.material.transparent = true;
+posArrow.cone.material.opacity = 0.55;
+posArrow.cone.material.blending = THREE.AdditiveBlending;
+posArrow.cone.material.depthWrite = false;
+L.beams.add(posArrow);
+
+// Negative beam (red) → Moon
+const negArrow = new THREE.ArrowHelper(
+  new THREE.Vector3(-1,0,0), new THREE.Vector3(0,0,0),
+  8, 0xff3300, 0.95, 0.35
+);
+negArrow.line.material.transparent = true;
+negArrow.line.material.opacity = 0.45;
+negArrow.line.material.blending = THREE.AdditiveBlending;
+negArrow.line.material.depthWrite = false;
+negArrow.cone.material.transparent = true;
+negArrow.cone.material.opacity = 0.45;
+negArrow.cone.material.blending = THREE.AdditiveBlending;
+negArrow.cone.material.depthWrite = false;
+L.beams.add(negArrow);
+
+// ═══════════════════════════════════════════════
+// ENERGY ARCS
+// ═══════════════════════════════════════════════
+const arcMeshes = [];
+function makeCurvedArc(startA, spanA, lift, color, tubeR) {
+  const pts = [];
+  for (let i = 0; i <= 40; i++) {
+    const t = i/40, a = startA + t*spanA;
+    const r = 5.6 + lift*Math.sin(t*Math.PI);
+    pts.push(new THREE.Vector3(Math.cos(a)*r, lift*0.3*Math.sin(t*Math.PI*2), Math.sin(a)*r));
+  }
+  return additiveMesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 80, tubeR, 6, false), color, 0.55);
+}
+function makeVertArc(xOff, color, tubeR) {
+  const pts = [];
+  for (let i = 0; i <= 30; i++) {
+    const t = i/30;
+    pts.push(new THREE.Vector3(xOff*Math.sin(t*Math.PI), (t-0.5)*14, 0));
+  }
+  return additiveMesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 60, tubeR, 6, false), color, 0.38);
+}
+for (let i = 0; i < 6; i++) {
+  const m = makeCurvedArc(i*Math.PI/3, Math.PI, 1.2+Math.random()*0.8, 0x0088ff, 0.033);
+  L.arcs.add(m); arcMeshes.push({ mesh: m, base: 0.55 });
+}
+for (let i = 0; i < 4; i++) {
+  const m = makeCurvedArc(i*Math.PI/2+Math.PI/4, Math.PI*1.1, 1.8+Math.random(), 0xff2200, 0.028);
+  L.arcs.add(m); arcMeshes.push({ mesh: m, base: 0.45 });
+}
+[makeVertArc(2.0,0x0066ff,0.042), makeVertArc(-2.0,0x0066ff,0.042), makeVertArc(1.2,0xff2200,0.032)].forEach((m,i) => {
+  L.arcs.add(m); arcMeshes.push({ mesh: m, base: [0.38,0.38,0.30][i] });
+});
+
+// ═══════════════════════════════════════════════
+// SUN — LENS-SHAPED Y-RAY PLASMA
+// ═══════════════════════════════════════════════
+const SUN_R = 13;
+const sunGroup = new THREE.Group();
+L.sun.add(sunGroup);
+
+// Core lens body
+const sunBody = additiveMesh(new THREE.SphereGeometry(1.9, 32, 32), 0xffee44, 0.95);
+sunBody.scale.set(1, 0.36, 1); sunGroup.add(sunBody);
+
+// Glow halos
+for (let i = 1; i <= 4; i++) {
+  const g = additiveMesh(new THREE.SphereGeometry(1.9*(1+i*0.55), 14, 14), i<=2 ? 0xffcc22 : 0xff8800, 0.14/i);
+  g.scale.set(1, 0.36, 1); sunGroup.add(g);
+}
+// Corona torus
+const corona = additiveMesh(new THREE.TorusGeometry(2.4, 0.28, 8, 70), 0xff9900, 0.14);
+corona.material.side = THREE.DoubleSide; corona.rotation.x = Math.PI/2; sunGroup.add(corona);
+
+// Corona spike rays (8 rotating lines)
+const SUN_SPIKES = [];
+for (let i = 0; i < 10; i++) {
+  const angle = (i / 10) * Math.PI * 2;
+  const pts = [
+    new THREE.Vector3(Math.cos(angle)*2.0, 0, Math.sin(angle)*2.0),
+    new THREE.Vector3(Math.cos(angle)*(3.0 + Math.random()*1.5), 0, Math.sin(angle)*(3.0+Math.random()*1.5)),
+  ];
+  const geo = new THREE.BufferGeometry().setFromPoints(pts);
+  const mat = new THREE.LineBasicMaterial({ color: 0xffee66, transparent: true, opacity: 0.4,
+    blending: THREE.AdditiveBlending, depthWrite: false });
+  const spike = new THREE.Line(geo, mat);
+  sunGroup.add(spike); SUN_SPIKES.push(spike);
+}
+
+// Ionisation scatter (glow beneath)
+sunGroup.add(makePoints(400,
+  () => new THREE.Vector3((Math.random()-0.5)*6, -(0.4+Math.random()*2.2), (Math.random()-0.5)*6),
+  0xffee88, 0.11, 0.4));
+
+// ═══════════════════════════════════════════════
+// MOON — X-RAY PLASMA WITH PHASE SHADING
+// ═══════════════════════════════════════════════
+const MOON_R = 8.5;
+const moonGroup = new THREE.Group();
+L.moon.add(moonGroup);
+
+const moonBody = new THREE.Mesh(
+  new THREE.SphereGeometry(0.85, 40, 40),
+  new THREE.MeshPhongMaterial({
+    map: makeMoonTexture(),
+    specular: 0x223344, shininess: 6,
+    emissive: 0x020408, emissiveIntensity: 0.08,
+    transparent: true, opacity: 0.97,
+  })
+);
+moonBody.castShadow = true; moonBody.receiveShadow = true;
+moonGroup.add(moonBody);
+// Plasma halo
+for (let i = 1; i <= 3; i++) {
+  moonGroup.add(additiveMesh(new THREE.SphereGeometry(0.85*(1+i*0.42), 14, 14), 0x6688aa, 0.08/i));
+}
+
+// ═══════════════════════════════════════════════
+// AURORA BOREALIS (both poles — enhanced curtains)
+// ═══════════════════════════════════════════════
+function buildAurora(isNorth) {
+  const grp = new THREE.Group();
+  const sign = isNorth ? 1 : -1;
+  const colors = isNorth
+    ? [0x00ff88, 0x00ffcc, 0x00ddff, 0x66aaff, 0xaa66ff]
+    : [0x0088ff, 0x00bbff, 0x44ffaa, 0x22ffcc, 0x8866ff];
+
+  // Particle curtain
+  grp.add(makePoints(900, () => {
+    const a = Math.random()*Math.PI*2;
+    const rr = 4.3 + Math.random()*2.2;
+    const yy = sign*(5.0 + Math.random()*4.0);
+    return new THREE.Vector3(Math.cos(a)*rr, yy, Math.sin(a)*rr);
+  }, colors[0], 0.12, 0.6));
+
+  // Curtain tubes — wavy with multiple colors
+  for (let i = 0; i < 12; i++) {
+    const baseA = (i / 12) * Math.PI * 2;
+    const pts = [];
+    for (let j = 0; j <= 24; j++) {
+      const tt = j / 24;
+      const a = baseA + Math.sin(tt * Math.PI * 2) * 0.12;
+      const rr = 4.35 + Math.sin(tt * Math.PI * 3 + i) * 0.45;
+      const yy = sign * (5.0 + tt * 3.5);
+      pts.push(new THREE.Vector3(Math.cos(a)*rr, yy, Math.sin(a)*rr));
+    }
+    const col = colors[i % colors.length];
+    const m = additiveMesh(
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.05, 6, false),
+      col, 0.38
+    );
+    grp.add(m);
+  }
+  // Extra bright bottom band
+  const bpts = [];
+  for (let i = 0; i <= 60; i++) {
+    const a = (i/60)*Math.PI*2;
+    bpts.push(new THREE.Vector3(Math.cos(a)*4.6, sign*5.1, Math.sin(a)*4.6));
+  }
+  grp.add(additiveMesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(bpts, true), 120, 0.07, 6, false), 0x00ffaa, 0.35));
+  return grp;
+}
+L.aurora.add(buildAurora(true));
+L.aurora.add(buildAurora(false));
+
+// ═══════════════════════════════════════════════
+// 3D LABEL SYSTEM
+// ═══════════════════════════════════════════════
+const lblContainer = document.getElementById('lbl-overlay');
+const lblSvg = document.getElementById('lbl-svg');
+
+const LABEL_DEFS = [
+  { key: 'earth',    color: '#4488ff', title: 'EARTH',                sub: 'Semi-transparent · coil visible below',  offX: 80,   offY: -70 },
+  { key: 'blacksun', color: '#88aaff', title: 'BLACK SUN',            sub: 'Hidden Tesla coil · primary engine',     offX: 75,   offY: 75  },
+  { key: 'sun',      color: '#ffee44', title: 'SUN · Y-Ray Plasma',   sub: '~5500 km up · lens-shaped · 51 km wide', offX: 70,   offY: -55 },
+  { key: 'moon',     color: '#aaccee', title: 'MOON · X-Ray Plasma',  sub: 'Phase = conical refraction angle',        offX: -70,  offY: -45 },
+  { key: 'auroraN',  color: '#22ff99', title: 'AURORA BOREALIS',      sub: 'Field energy spill at north pole',        offX: 80,   offY: -50 },
+  { key: 'auroraS',  color: '#22aaff', title: 'AURORA AUSTRALIS',     sub: 'Field energy spill at south pole',        offX: 80,   offY:  50 },
+  { key: 'torus',    color: '#3366ff', title: 'TOROIDAL FIELD',       sub: 'Blue=positive CW · Red=negative CCW',    offX: 70,   offY:  20 },
+];
+
+const lblEls = {};
+const objScreenPos = {};
+
+LABEL_DEFS.forEach(d => {
+  const div = document.createElement('div');
+  div.className = 'lbl';
+  div.style.color = d.color;
+  div.style.borderColor = d.color + '55';
+  div.style.textShadow = `0 0 8px ${d.color}`;
+  div.innerHTML = `<div class="lbl-title">${d.title}</div><div class="lbl-sub" style="color:${d.color}88">${d.sub}</div>`;
+  lblContainer.appendChild(div);
+  lblEls[d.key] = div;
+});
+
+// World positions for each label
+const V3tmp = new THREE.Vector3();
+function worldToScreen(vec) {
+  V3tmp.copy(vec);
+  V3tmp.project(camera);
+  const panelW = document.body.classList.contains('panel-hidden') ? 0 : 340;
+  const sw = window.innerWidth - panelW, sh = window.innerHeight;
+  return {
+    x: (V3tmp.x * 0.5 + 0.5) * sw,
+    y: (-V3tmp.y * 0.5 + 0.5) * sh,
+    visible: V3tmp.z < 1 && V3tmp.z > -1,
+  };
+}
+
+function updateLabels() {
+  if (!L.labels.visible) {
+    LABEL_DEFS.forEach(d => { lblEls[d.key].style.display = 'none'; });
+    lblSvg.innerHTML = '';
+    return;
   }
 
-  animate();
+  const positions = {
+    earth:    new THREE.Vector3(0, 0, 0),
+    blacksun: new THREE.Vector3(0, 0, 0),
+    sun:      sunGroup.position.clone(),
+    moon:     moonGroup.position.clone(),
+    auroraN:  new THREE.Vector3(0, 10, 0),
+    auroraS:  new THREE.Vector3(0, -10, 0),
+    torus:    new THREE.Vector3(TR, 0, 0),
+  };
+
+  let svgContent = '';
+
+  LABEL_DEFS.forEach(d => {
+    const el = lblEls[d.key];
+    const sp = worldToScreen(positions[d.key]);
+    objScreenPos[d.key] = sp;
+
+    if (!sp.visible) { el.style.display = 'none'; return; }
+    el.style.display = 'block';
+
+    const lx = sp.x + d.offX, ly = sp.y + d.offY;
+    el.style.left = lx + 'px';
+    el.style.top  = ly + 'px';
+
+    // Draw connector line
+    const ex = el.offsetWidth / 2, ey = el.offsetHeight / 2;
+    svgContent += `<line x1="${lx}" y1="${ly}" x2="${sp.x}" y2="${sp.y}" stroke="${d.color}44" stroke-width="0.8"/>`;
+    svgContent += `<circle cx="${sp.x}" cy="${sp.y}" r="2.5" fill="${d.color}88"/>`;
+  });
+
+  lblSvg.innerHTML = svgContent;
+}
+
+// ═══════════════════════════════════════════════
+// TOGGLE BUTTONS
+// ═══════════════════════════════════════════════
+document.querySelectorAll('.toggle-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const key = btn.dataset.layer;
+    if (!L[key]) return;
+    L[key].visible = !L[key].visible;
+    btn.classList.toggle('off', !L[key].visible);
+  });
+});
+document.getElementById('panel-btn').addEventListener('click', () => {
+  document.body.classList.toggle('panel-hidden');
+});
+
+// ═══════════════════════════════════════════════
+// ORBIT / ZOOM / TOUCH
+// ═══════════════════════════════════════════════
+let dragging = false, lastX = 0, lastY = 0;
+renderer.domElement.addEventListener('mousedown', e => { dragging=true; lastX=e.clientX; lastY=e.clientY; });
+window.addEventListener('mouseup', () => { dragging = false; });
+window.addEventListener('mousemove', e => {
+  if (!dragging) return;
+  cam.theta -= (e.clientX - lastX) * 0.005;
+  cam.phi = Math.max(0.08, Math.min(Math.PI-0.08, cam.phi + (e.clientY-lastY)*0.005));
+  lastX=e.clientX; lastY=e.clientY; applyCam();
+});
+renderer.domElement.addEventListener('touchstart', e => {
+  if (e.touches.length === 0) return;
+  dragging=true; lastX=e.touches[0].clientX; lastY=e.touches[0].clientY;
+}, { passive: true });
+window.addEventListener('touchend', () => { dragging = false; });
+window.addEventListener('touchmove', e => {
+  if (!dragging || e.touches.length === 0) return;
+  e.preventDefault();
+  cam.theta -= (e.touches[0].clientX - lastX) * 0.005;
+  cam.phi = Math.max(0.08, Math.min(Math.PI-0.08, cam.phi + (e.touches[0].clientY-lastY)*0.005));
+  lastX=e.touches[0].clientX; lastY=e.touches[0].clientY; applyCam();
+}, { passive: false });
+window.addEventListener('wheel', e => {
+  cam.r = Math.max(9, Math.min(85, cam.r + e.deltaY * 0.05)); applyCam();
+}, { passive: true });
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// ═══════════════════════════════════════════════
+// PHASE ICON (mini canvas)
+// ═══════════════════════════════════════════════
+const phaseCanvas = document.getElementById('phase-icon');
+const phaseCtx = phaseCanvas.getContext('2d');
+function drawPhaseIcon(phaseFrac) {
+  const r = 10, cx = 11, cy = 11;
+  phaseCtx.clearRect(0,0,22,22);
+  // Dark background
+  phaseCtx.beginPath(); phaseCtx.arc(cx,cy,r,0,Math.PI*2);
+  phaseCtx.fillStyle='#0a0a18'; phaseCtx.fill();
+  // Lit portion based on phase
+  const litAngle = phaseFrac * Math.PI * 2;
+  if (phaseFrac > 0.02) {
+    phaseCtx.beginPath();
+    phaseCtx.arc(cx,cy,r, -Math.PI/2, -Math.PI/2 + litAngle);
+    phaseCtx.lineTo(cx,cy); phaseCtx.closePath();
+    phaseCtx.fillStyle='rgba(200,220,255,0.85)'; phaseCtx.fill();
+  }
+  phaseCtx.beginPath(); phaseCtx.arc(cx,cy,r,0,Math.PI*2);
+  phaseCtx.strokeStyle='rgba(180,200,230,0.3)'; phaseCtx.lineWidth=0.8; phaseCtx.stroke();
+}
+
+// ═══════════════════════════════════════════════
+// CONTEXTUAL EVENT DESCRIPTIONS
+// ═══════════════════════════════════════════════
+const MOON_PHASES = ['Full Moon','1st Quarter','New Moon','3rd Quarter'];
+const EVENTS = {
+  fullmoon: 'Black Sun orbit small → Sun and Moon oppositely refracted. Full Moon visible.',
+  newmoon:  'Interference cone cancels refraction. Moon invisible (New Moon).',
+  halfmoon: 'Partial plasma overlay. Sun partially covers Moon (Half Moon).',
+  daylight: 'Sun plasma overhead → positive refraction ionizing ionosphere (Daylight).',
+  nightfall:'Sun plasma below horizon → negative field dominates (Night mode).',
+  aurora:   'Field energy spilling at poles → noble gas plasma curtains (Aurora active).',
+  eclipse:  'Refraction cones overlapping → plasma formation partial neutralization.',
+};
+// When incidence angle is below this threshold (degrees), the Black Sun orbit
+// diameter is considered small enough to produce a Full Moon refraction pattern.
+const FULL_MOON_INCIDENCE_THRESHOLD = 25;
+
+function getEventDescription(phaseIdx, isDay, incDeg) {
+  if (phaseIdx === 0 && incDeg < FULL_MOON_INCIDENCE_THRESHOLD) return EVENTS.fullmoon;
+  if (phaseIdx === 2)                  return EVENTS.newmoon;
+  if (phaseIdx === 1 || phaseIdx === 3) return EVENTS.halfmoon;
+  if (isDay)                           return EVENTS.daylight;
+  return EVENTS.nightfall;
+}
+
+// ═══════════════════════════════════════════════
+// ANIMATION LOOP
+// ═══════════════════════════════════════════════
+let elapsed = 0, lastTime = performance.now();
+
+function animate() {
+  requestAnimationFrame(animate);
+  const now = performance.now();
+  const dt = Math.min((now - lastTime) / 1000, 0.05);
+  lastTime = now; elapsed += dt;
+  const t = elapsed;
+
+  // ── Black Sun pulse & rotation ──
+  L.blacksun.rotation.y = t * 0.28;
+  const pulse = 0.82 + 0.18 * Math.sin(t * 2.6);
+  bsCore.scale.setScalar(pulse);
+  coreLight.intensity = 4.5 + 2.5 * Math.sin(t * 2.6);
+  document.getElementById('s-pulse').textContent = pulse.toFixed(2) + '×';
+
+  // ── Earth rotation + cloud ──
+  earthMesh.rotation.y = t * 0.04;
+  nightMesh.rotation.y = t * 0.04;
+  cloudMesh.rotation.y = t * 0.038;
+
+  // ── Toroidal particle flow ──
+  L.torus.rotation.y = t * 0.04;
+  function updateCloud(cloud, dir) {
+    const arr = cloud.geo.attributes.position.array;
+    for (let i = 0; i < NF; i++) {
+      cloud.phase[i] += dir * cloud.spd[i] * 0.022;
+      cloud.tubeA[i] += cloud.spd[i] * 0.028;
+      const pa = cloud.phase[i], ta = cloud.tubeA[i];
+      const rr = FLOW_R + FLOW_TR * 0.42 * Math.cos(ta);
+      arr[i*3]   = rr * Math.cos(pa);
+      arr[i*3+1] = FLOW_TR * 0.42 * Math.sin(ta);
+      arr[i*3+2] = rr * Math.sin(pa);
+    }
+    cloud.geo.attributes.position.needsUpdate = true;
+  }
+  updateCloud(posCloud,  1);
+  updateCloud(negCloud, -1);
+
+  // ── Sun orbit ──
+  const sunAngle = t * 0.18;
+  sunGroup.position.set(
+    Math.cos(sunAngle) * SUN_R,
+    Math.sin(sunAngle * 0.28) * 2.2,
+    Math.sin(sunAngle) * SUN_R
+  );
+  sunLight.position.copy(sunGroup.position);
+  sunGroup.rotation.y = -sunAngle * 0.5;
+  const sunDeg = Math.round(((sunAngle % (Math.PI*2)) / (Math.PI*2)) * 360);
+  document.getElementById('s-sun').textContent = sunDeg + '°';
+
+  // Animate corona spikes
+  SUN_SPIKES.forEach((spike, i) => {
+    const pulse2 = 0.6 + 0.4 * Math.abs(Math.sin(t * 1.8 + i * 0.7));
+    spike.material.opacity = pulse2 * 0.45;
+  });
+
+  // ── Moon orbit ──
+  const moonAngle = t * 0.55 + Math.PI;
+  moonGroup.position.set(
+    Math.cos(moonAngle) * MOON_R,
+    Math.sin(moonAngle * 0.2) * MOON_R * 0.1,
+    Math.sin(moonAngle) * MOON_R
+  );
+  moonBody.rotation.y = -moonAngle * 0.3;
+
+  // Phase calculation
+  const phaseRaw = ((moonAngle - sunAngle) % (Math.PI*2) + Math.PI*2) % (Math.PI*2);
+  const phaseFrac = phaseRaw / (Math.PI * 2);
+  const phaseIdx  = Math.floor(phaseFrac * 4) % 4;
+  document.getElementById('s-phase').textContent = MOON_PHASES[phaseIdx];
+  drawPhaseIcon(phaseFrac);
+
+  // ── Incidence angle (BS vertical axis vs Sun direction) ──
+  const sunDir = sunGroup.position.clone().normalize();
+  const up = new THREE.Vector3(0, 1, 0);
+  const incRad = up.angleTo(sunDir);
+  const incDeg = Math.round(incRad * 180 / Math.PI);
+  document.getElementById('s-inc').textContent = incDeg + '°';
+
+  // ── Day/Night polarity ──
+  const isDay = sunGroup.position.y > -1;
+  const polarEl = document.getElementById('s-polar');
+  polarEl.textContent = isDay ? 'Positive (Day)' : 'Negative (Night)';
+  polarEl.className = 'status-val ' + (isDay ? 'day' : 'night');
+
+  // ── Now text ──
+  document.getElementById('now-txt').textContent = getEventDescription(phaseIdx, isDay, incDeg);
+
+  // ── Energy beams update (Black Sun → Sun, → Moon) ──
+  const sunDirFull = sunGroup.position.clone().normalize();
+  posArrow.setDirection(sunDirFull);
+  posArrow.setLength(sunGroup.position.length() - 1.8, 1.2, 0.4);
+  const moonDirFull = moonGroup.position.clone().normalize();
+  negArrow.setDirection(moonDirFull);
+  negArrow.setLength(moonGroup.position.length() - 0.9, 0.9, 0.3);
+  // Pulse beams with BS pulse
+  posArrow.line.material.opacity = 0.35 + 0.2 * pulse;
+  posArrow.cone.material.opacity = 0.35 + 0.2 * pulse;
+  negArrow.line.material.opacity = 0.28 + 0.15 * pulse;
+  negArrow.cone.material.opacity = 0.28 + 0.15 * pulse;
+
+  // ── Ether layer shimmer ──
+  L.ether.rotation.y = t * 0.008;
+  L.ether.children.forEach((child, i) => {
+    if (child.material) {
+      const isTorus = child.geometry && child.geometry.type === 'TorusGeometry';
+      const isWire  = child.material.wireframe;
+      const base = isTorus ? 0.18 : isWire ? 0.025 : 0.028;
+      child.material.opacity = base * (0.75 + 0.25 * Math.sin(t * 0.45 + i * 0.38));
+    }
+  });
+
+  // ── Energy arcs pulse ──
+  arcMeshes.forEach(({ mesh, base }, i) => {
+    mesh.material.opacity = base * (0.45 + 0.55 * Math.abs(Math.sin(t * 1.3 + i * 0.6)));
+  });
+
+  // ── Aurora shimmer ──
+  L.aurora.children.forEach((aGrp, gi) => {
+    if (!(aGrp instanceof THREE.Group)) return;
+    aGrp.children.forEach((child, ci) => {
+      if (child.material && child.material.opacity !== undefined) {
+        const base = child.type === 'Points' ? 0.6 : 0.38;
+        child.material.opacity = base * (0.4 + 0.6 * Math.abs(Math.sin(t * 2.2 + ci * 0.9 + gi * 1.7)));
+      }
+    });
+  });
+
+  // ── Shooting stars ──
+  if (shooters.length < 8 && Math.random() < 0.004) spawnShooter();
+  for (let i = shooters.length - 1; i >= 0; i--) {
+    const s = shooters[i]; s.life -= s.decay;
+    s.mat.opacity = Math.max(0, s.life * 0.9);
+    if (s.life <= 0) {
+      L.stars.remove(s.line); s.line.geometry.dispose(); s.line.material.dispose();
+      shooters.splice(i, 1);
+    }
+  }
+
+  // ── Labels ──
+  updateLabels();
+
+  renderer.render(scene, camera);
+}
+
+animate();
 })();
 </script>
 </body>
