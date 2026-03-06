@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Black Sun — Cosmological Model</title>
+<style>
+/* ── Reset ── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:       #030610;
+  --panel-bg: rgba(3,6,24,0.97);
+  --border:   rgba(50,90,200,0.22);
+  --blue:     #4488ff;
+  --gold:     #ffcc44;
+  --silver:   #aabbcc;
+  --muted:    #556688;
+  --text:     #8899cc;
+}
+
+html, body {
+  width: 100%; height: 100%; overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+}
+
+/* ── Layout ── */
+#wrap { display: flex; width: 100%; height: 100%; }
+
+/* Canvas area */
+#canvas-wrap {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* ── Controls bar (top of canvas) ── */
+#ctrl-bar {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px;
+  background: rgba(2,4,18,0.88);
+  border-bottom: 1px solid var(--border);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+}
+
+#page-title {
+  font-size: 0.82em;
+  font-weight: 300;
+  letter-spacing: 6px;
+  text-transform: uppercase;
+  color: var(--blue);
+  text-shadow: 0 0 14px #3355ff;
+  margin-right: auto;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.ctrl-btn {
+  display: flex; align-items: center; gap: 5px;
+  padding: 5px 11px;
+  background: rgba(25,45,110,0.5);
+  border: 1px solid rgba(70,110,240,0.3);
+  border-radius: 4px;
+  color: #88aaee;
+  font-size: 0.7em;
+  letter-spacing: 1px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s, color 0.15s;
+}
+.ctrl-btn:hover { background: rgba(45,75,180,0.65); color: #ddeeff; }
+.ctrl-btn.active { color: #44ff88; border-color: rgba(30,180,80,0.4); background: rgba(8,50,25,0.5); }
+
+.speed-grp {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 0.68em; letter-spacing: 1px; white-space: nowrap;
+}
+.speed-grp label { color: var(--muted); text-transform: uppercase; }
+
+#slider-speed {
+  -webkit-appearance: none;
+  width: 88px; height: 4px;
+  border-radius: 2px;
+  background: rgba(60,80,140,0.5);
+  outline: none; cursor: pointer;
+}
+#slider-speed::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 13px; height: 13px;
+  border-radius: 50%;
+  background: var(--blue);
+  cursor: pointer;
+  box-shadow: 0 0 5px var(--blue);
+}
+#slider-speed::-moz-range-thumb {
+  width: 13px; height: 13px;
+  border-radius: 50%;
+  background: var(--blue);
+  border: none; cursor: pointer;
+}
+
+#lbl-speed {
+  min-width: 30px; text-align: right;
+  color: var(--blue); font-size: 0.9em; font-weight: 600;
+}
+
+/* ── Status bar (bottom) ── */
+#status-bar {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  z-index: 20;
+  display: flex; align-items: center;
+  flex-wrap: wrap;
+  padding: 6px 14px;
+  background: rgba(2,4,18,0.88);
+  border-top: 1px solid var(--border);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+}
+
+.stat {
+  display: flex; align-items: center; gap: 5px;
+  padding: 0 11px;
+  border-right: 1px solid rgba(40,70,130,0.25);
+  font-size: 0.61em; letter-spacing: 1px;
+}
+.stat:last-child { border-right: none; }
+.stat-lbl { color: var(--muted); text-transform: uppercase; }
+.stat-val { font-weight: 600; color: var(--blue); }
+.stat-val.day   { color: var(--gold); }
+.stat-val.night { color: #5566aa; }
+.stat-val.dawn  { color: #ff9933; }
+
+#now-wrap {
+  flex: 1; min-width: 150px;
+  display: flex; align-items: center; gap: 6px;
+  padding-left: 10px;
+}
+#now-lbl { font-size: 0.5em; text-transform: uppercase; letter-spacing: 2px; color: #334; white-space: nowrap; }
+#now-txt { font-size: 0.59em; color: #667799; }
+
+/* ── Legend ── */
+#legend {
+  position: absolute;
+  top: 48px; right: 10px;
+  z-index: 18;
+  padding: 8px 12px;
+  background: rgba(2,4,18,0.82);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+}
+.leg-hdr { font-size: 0.5em; letter-spacing: 2.5px; text-transform: uppercase; color: #334; margin-bottom: 5px; }
+.leg-row { display: flex; align-items: center; gap: 7px; font-size: 0.61em; color: #667799; margin-bottom: 3px; }
+.leg-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+/* ── Interaction hint ── */
+#hint {
+  position: absolute;
+  bottom: 34px; left: 12px;
+  z-index: 18;
+  font-size: 0.55em; color: #293a50;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+/* ── Body labels ── */
+.blbl {
+  position: absolute;
+  z-index: 25;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform: translate(-50%, -100%) translateY(-6px);
+  transition: opacity 0.25s;
+  will-change: transform;
+}
+.blbl-name {
+  font-size: 0.67em;
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  white-space: nowrap;
+  text-shadow: 0 0 8px #000, 0 1px 4px #000;
+  padding: 2px 7px;
+  background: rgba(0,0,8,0.58);
+  border-radius: 3px;
+}
+.blbl-sub {
+  font-size: 0.54em;
+  letter-spacing: 1.2px;
+  color: #445566;
+  text-shadow: 0 1px 3px #000;
+  margin-top: 1px;
+}
+.blbl-line {
+  width: 1px; height: 12px;
+  opacity: 0.4;
+  margin-top: 3px;
+}
+
+/* ── Right panel ── */
+#panel {
+  width: 290px; flex-shrink: 0;
+  height: 100%;
+  background: var(--panel-bg);
+  border-left: 1px solid var(--border);
+  overflow-y: auto;
+  padding: 16px 15px;
+  scrollbar-width: thin;
+  scrollbar-color: #1a2244 #000;
+}
+#panel::-webkit-scrollbar { width: 4px; }
+#panel::-webkit-scrollbar-track { background: #01010a; }
+#panel::-webkit-scrollbar-thumb { background: #1a2244; border-radius: 2px; }
+
+.panel-hdr {
+  font-size: 0.68em; font-weight: 600;
+  letter-spacing: 4px; text-transform: uppercase;
+  color: #6688ee;
+  padding-bottom: 11px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 13px;
+}
+
+#active-phase {
+  margin-bottom: 14px;
+  padding: 9px 11px 11px;
+  border: 1px solid rgba(70,130,240,0.18);
+  border-radius: 5px;
+  background: rgba(8,18,55,0.4);
+}
+#active-phase-hdr { font-size: 0.57em; letter-spacing: 2px; text-transform: uppercase; color: #44aa88; margin-bottom: 4px; }
+#active-phase-name { font-size: 0.78em; font-weight: 600; color: #cce; margin-bottom: 3px; }
+#active-phase-desc { font-size: 0.62em; line-height: 1.75; color: #6688aa; }
+
+.ib { margin-bottom: 13px; padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.035); }
+.ib:last-child { border-bottom: none; }
+.ib h3 {
+  font-size: 0.65em; font-weight: 500;
+  letter-spacing: 1.8px; text-transform: uppercase;
+  margin-bottom: 4px;
+  display: flex; align-items: center; gap: 7px;
+}
+.ib-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.ib p { font-size: 0.63em; line-height: 1.8; color: #7080a0; }
+.ib ul { list-style: none; margin-top: 4px; }
+.ib li { font-size: 0.61em; line-height: 1.9; color: #5a6880; display: flex; align-items: center; gap: 6px; }
+.sm-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+
+/* ── Responsive ── */
+@media (max-width: 700px) {
+  #wrap { flex-direction: column; overflow-y: auto; }
+  html, body { overflow: auto; }
+  #canvas-wrap { height: 60vw; min-height: 280px; }
+  #panel { width: 100%; height: auto; border-left: none; border-top: 1px solid var(--border); }
+  #legend { display: none; }
+  #hint   { display: none; }
+}
+</style>
+</head>
+<body>
+<div id="wrap">
+
+  <!-- ════════════════ CANVAS AREA ════════════════ -->
+  <div id="canvas-wrap">
+
+    <!-- Controls bar -->
+    <div id="ctrl-bar">
+      <span id="page-title">◉ Black Sun — Cosmological Model</span>
+      <button class="ctrl-btn" id="btn-play" title="Space to toggle">⏸ Pause</button>
+      <div class="speed-grp">
+        <label for="slider-speed">Speed</label>
+        <input type="range" id="slider-speed" min="0.05" max="3" step="0.05" value="1"
+               aria-label="Animation speed multiplier">
+        <span id="lbl-speed">1.0×</span>
+      </div>
+      <button class="ctrl-btn" id="btn-reset" title="Return camera to default position">⟳ Reset View</button>
+    </div>
+
+    <!-- Legend -->
+    <div id="legend">
+      <div class="leg-hdr">Legend</div>
+      <div class="leg-row">
+        <span class="leg-dot" style="background:#ffcc44;box-shadow:0 0 5px #ffcc44"></span>
+        Sun · Y-Ray Plasma
+      </div>
+      <div class="leg-row">
+        <span class="leg-dot" style="background:#aabbcc"></span>
+        Moon · X-Ray Plasma
+      </div>
+      <div class="leg-row">
+        <span class="leg-dot" style="background:#1a5faa"></span>
+        Earth
+      </div>
+      <div class="leg-row">
+        <span class="leg-dot" style="background:#4488ff;box-shadow:0 0 5px #4488ff"></span>
+        Black Sun Field Rings
+      </div>
+    </div>
+
+    <!-- Body labels (positioned by JS each frame) -->
+    <div class="blbl" id="lbl-bs">
+      <div class="blbl-name" style="color:#4488ff">◉ Black Sun</div>
+      <div class="blbl-sub">Field Generator · Core</div>
+      <div class="blbl-line" style="background:#4488ff"></div>
+    </div>
+    <div class="blbl" id="lbl-earth">
+      <div class="blbl-name" style="color:#5599cc">🌍 Earth</div>
+      <div class="blbl-sub">Day/Night Terminator visible</div>
+      <div class="blbl-line" style="background:#4488cc"></div>
+    </div>
+    <div class="blbl" id="lbl-sun">
+      <div class="blbl-name" style="color:#ffcc44">☀ Sun</div>
+      <div class="blbl-sub">Y-Ray Lens Plasma</div>
+      <div class="blbl-line" style="background:#ffcc44"></div>
+    </div>
+    <div class="blbl" id="lbl-moon">
+      <div class="blbl-name" style="color:#aabbcc">◑ Moon</div>
+      <div class="blbl-sub">X-Ray Plasma · Phase shown</div>
+      <div class="blbl-line" style="background:#aabbcc"></div>
+    </div>
+
+    <!-- Hint -->
+    <div id="hint">Scroll / pinch to zoom &nbsp;·&nbsp; Drag to rotate &nbsp;·&nbsp; Space = pause</div>
+
+    <!-- Status bar -->
+    <div id="status-bar">
+      <div class="stat">
+        <span class="stat-lbl">Moon Phase</span>
+        <span class="stat-val" id="s-phase">—</span>
+      </div>
+      <div class="stat">
+        <span class="stat-lbl">Sun</span>
+        <span class="stat-val" id="s-sun">0°</span>
+      </div>
+      <div class="stat">
+        <span class="stat-lbl">Field</span>
+        <span class="stat-val day" id="s-polar">Positive · Day</span>
+      </div>
+      <div id="now-wrap">
+        <span id="now-lbl">Now ·</span>
+        <span id="now-txt">Black Sun pulse expanding…</span>
+      </div>
+    </div>
+
+  </div><!-- /canvas-wrap -->
+
+  <!-- ════════════════ RIGHT PANEL ════════════════ -->
+  <div id="panel">
+    <div class="panel-hdr">◉ Black Sun — Framework</div>
+
+    <div id="active-phase">
+      <div id="active-phase-hdr">● Current Phase</div>
+      <div id="active-phase-name">—</div>
+      <div id="active-phase-desc">—</div>
+    </div>
+
+    <div class="ib">
+      <h3>
+        <span class="ib-dot" style="background:#4488ff;box-shadow:0 0 6px #4488ff"></span>
+        <span style="color:#5599ff">Black Sun — Hidden Engine</span>
+      </h3>
+      <p>A spiraling Tesla-coil field generator hidden beneath Earth. Every oscillation creates <em>incidence angles</em> that split into positive (blue) and negative (red) currents — producing every celestial phenomenon above. The glowing rings represent its toroidal field.</p>
+    </div>
+
+    <div class="ib">
+      <h3>
+        <span class="ib-dot" style="background:#ffdd33;box-shadow:0 0 6px #ffdd33"></span>
+        <span style="color:#ffee55">Sun — Y-Ray Lens Plasma</span>
+      </h3>
+      <p>A lens-shaped Y-ray plasma body ~51 km wide, hovering ~5,500 km above the surface, spiraling overhead to create the day/night cycle. <strong style="color:#ffcc44">Daylight</strong> = positive field ionizing the ionosphere as the Sun lens passes. The Three.js lighting replicates the day/night terminator on Earth automatically.</p>
+    </div>
+
+    <div class="ib">
+      <h3>
+        <span class="ib-dot" style="background:#aabbcc"></span>
+        <span style="color:#ccddef">Moon — X-Ray Plasma &amp; Phases</span>
+      </h3>
+      <p>Moon phases are <em>conical refractions</em> of Black Sun energy — determined by angle, not shadow:</p>
+      <ul>
+        <li><span class="sm-dot" style="background:#fff;box-shadow:0 0 3px #fff"></span>Full Moon — small BS orbit → opposite refraction, fully lit</li>
+        <li><span class="sm-dot" style="background:#888"></span>1st / 3rd Quarter — partial plasma overlay</li>
+        <li><span class="sm-dot" style="background:#223;border:1px solid #335"></span>New Moon — interference cancels all refraction</li>
+      </ul>
+    </div>
+
+    <div class="ib">
+      <h3>
+        <span class="ib-dot" style="background:#ff4400;box-shadow:0 0 5px #f40"></span>
+        <span style="color:#ff7744">Day &amp; Night — Polarity Cycle</span>
+      </h3>
+      <p><strong style="color:#ffdd66">Day</strong> = positive field: Sun plasma ionizes the ionosphere overhead.<br>
+      <strong style="color:#5566aa">Night</strong> = negative field: dark plasma beams dominate. Night is an <em>active</em> negative refraction event, not the absence of light.</p>
+    </div>
+
+    <div class="ib">
+      <h3>
+        <span class="ib-dot" style="background:#6688ff;box-shadow:0 0 5px #6688ff"></span>
+        <span style="color:#8899ff">Eclipses &amp; Celestial Events</span>
+      </h3>
+      <p>Eclipses occur when Sun and Moon refraction cones perfectly overlap — one plasma field neutralising the other. Tides, seasons, planetary cycles — all are field interactions from the Black Sun.</p>
+    </div>
+
+    <div class="ib">
+      <h3>
+        <span class="ib-dot" style="background:#0055cc;box-shadow:0 0 5px #0055cc"></span>
+        <span style="color:#4477ee">Toroidal Field</span>
+      </h3>
+      <p>Energy circulates through the planet in a toroidal (doughnut) loop — positive clockwise, negative counter-clockwise — rising through the core, curving outward at the surface, and returning endlessly. The three blue rings you see represent this field.</p>
+    </div>
+
+  </div><!-- /panel -->
+
+</div><!-- /wrap -->
+
+<!-- Three.js ES modules via importmap — no build step required -->
+<script type="importmap">
+{
+  "imports": {
+    "three":         "./lib/three.module.js",
+    "three/addons/": "./lib/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ═══════════════════════════════════════════════
+// CONSTANTS
+// ═══════════════════════════════════════════════
+const SUN_ORBIT_R  = 9.5;
+const MOON_ORBIT_R = 5.5;
+const EARTH_R      = 1.5;
+const SUN_R        = 0.62;
+const MOON_R       = 0.28;
+const BS_RING_R    = 2.2;   // radius of the toroidal field rings around Earth
+
+const SUN_SPEED    = (Math.PI * 2) / 35;   // full orbit every 35 animation-seconds
+const MOON_SPEED   = (Math.PI * 2) / 18;   // full orbit every 18 animation-seconds
+const PHASE_TOL    = 0.01;                  // tolerance for full/new moon detection
+
+const MOON_PHASES = ['Full Moon', '1st Quarter', 'New Moon', '3rd Quarter'];
+const PHASE_DESCS = {
+  fullmoon:  'Black Sun orbit small → Sun and Moon oppositely refracted. Full illumination visible.',
+  newmoon:   'Interference cone cancels refraction entirely. Moon dark and invisible.',
+  halfmoon:  'Medium orbit → partial plasma overlay. Half the Moon face illuminated.',
+  daylight:  'Sun plasma lens overhead → positive field ionizing the ionosphere. Active day.',
+  nightfall: 'Negative field dominant. Night = active dark-plasma refraction, not absent light.',
+  dawn:      'Polarity switching — Sun crossing the horizon. Dawn/dusk boundary.',
+};
+
+// ═══════════════════════════════════════════════
+// DOM REFS
+// ═══════════════════════════════════════════════
+const canvasWrap    = document.getElementById('canvas-wrap');
+const btnPlay       = document.getElementById('btn-play');
+const sliderSpeed   = document.getElementById('slider-speed');
+const lblSpeed      = document.getElementById('lbl-speed');
+const btnReset      = document.getElementById('btn-reset');
+const lblBs         = document.getElementById('lbl-bs');
+const lblEarth      = document.getElementById('lbl-earth');
+const lblSun        = document.getElementById('lbl-sun');
+const lblMoon       = document.getElementById('lbl-moon');
+const sPhase        = document.getElementById('s-phase');
+const sSun          = document.getElementById('s-sun');
+const sPolar        = document.getElementById('s-polar');
+const nowTxt        = document.getElementById('now-txt');
+const activePhName  = document.getElementById('active-phase-name');
+const activePhDesc  = document.getElementById('active-phase-desc');
+
+// ═══════════════════════════════════════════════
+// THREE.JS SETUP
+// ═══════════════════════════════════════════════
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x020510);
+scene.fog = new THREE.FogExp2(0x020510, 0.006);
+
+const camera = new THREE.PerspectiveCamera(
+  50,
+  canvasWrap.offsetWidth / canvasWrap.offsetHeight,
+  0.1, 500
+);
+camera.position.set(0, 11, 26);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(canvasWrap.offsetWidth, canvasWrap.offsetHeight);
+renderer.domElement.style.position = 'absolute';
+renderer.domElement.style.top  = '0';
+renderer.domElement.style.left = '0';
+canvasWrap.appendChild(renderer.domElement);
+
+const orbitCtrl = new OrbitControls(camera, renderer.domElement);
+orbitCtrl.enableDamping  = true;
+orbitCtrl.dampingFactor  = 0.06;
+orbitCtrl.minDistance    = 3;
+orbitCtrl.maxDistance    = 80;
+orbitCtrl.target.set(0, 0, 0);
+
+// Store default camera state for the Reset View button
+const DEFAULT_CAM_POS = camera.position.clone();
+
+// ═══════════════════════════════════════════════
+// HELPERS
+// ═══════════════════════════════════════════════
+
+// Build a glowing sprite using a radial-gradient canvas texture
+function makeGlowSprite(hexColor, size) {
+  const c   = document.createElement('canvas');
+  c.width   = c.height = 128;
+  const ctx = c.getContext('2d');
+  const r   = (hexColor >> 16) & 0xff;
+  const g   = (hexColor >> 8)  & 0xff;
+  const b   =  hexColor        & 0xff;
+  const grd = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grd.addColorStop(0,    `rgba(${r},${g},${b},1)`);
+  grd.addColorStop(0.35, `rgba(${r},${g},${b},0.55)`);
+  grd.addColorStop(1,    `rgba(${r},${g},${b},0)`);
+  ctx.fillStyle = grd;
+  ctx.fillRect(0, 0, 128, 128);
+  const mat = new THREE.SpriteMaterial({
+    map:         new THREE.CanvasTexture(c),
+    blending:    THREE.AdditiveBlending,
+    transparent: true,
+    depthWrite:  false,
+  });
+  const sp = new THREE.Sprite(mat);
+  sp.scale.set(size, size, 1);
+  return sp;
+}
+
+// Build a circular line (orbit ring) lying flat on the XZ plane
+function makeOrbitRing(radius, color, opacity) {
+  const pts = [];
+  for (let i = 0; i <= 128; i++) {
+    const a = (i / 128) * Math.PI * 2;
+    pts.push(new THREE.Vector3(Math.cos(a) * radius, 0, Math.sin(a) * radius));
+  }
+  const geo = new THREE.BufferGeometry().setFromPoints(pts);
+  const mat = new THREE.LineBasicMaterial({ color, transparent: true, opacity });
+  return new THREE.Line(geo, mat);
+}
+
+// Build a beam line (2 points) from origin to a target; updated each frame
+function makeBeamLine(color) {
+  const geo = new THREE.BufferGeometry().setFromPoints([
+    new THREE.Vector3(0, 0, 0),
+    new THREE.Vector3(SUN_ORBIT_R, 0, 0),  // placeholder; updated each frame
+  ]);
+  const line = new THREE.Line(
+    geo,
+    new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.38 })
+  );
+  line.frustumCulled = false;
+  return line;
+}
+
+// ═══════════════════════════════════════════════
+// STARS
+// ═══════════════════════════════════════════════
+{
+  const verts = [];
+  for (let i = 0; i < 3500; i++) {
+    const theta = Math.random() * Math.PI * 2;
+    const phi   = Math.acos(2 * Math.random() - 1);
+    const r     = 160 + Math.random() * 40;
+    verts.push(
+      r * Math.sin(phi) * Math.cos(theta),
+      r * Math.sin(phi) * Math.sin(theta),
+      r * Math.cos(phi)
+    );
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  scene.add(new THREE.Points(
+    geo,
+    new THREE.PointsMaterial({ color: 0xffffff, size: 0.28, sizeAttenuation: true })
+  ));
+}
+
+// ═══════════════════════════════════════════════
+// LIGHTS
+// ═══════════════════════════════════════════════
+// Very low ambient so the night side of Earth/Moon is genuinely dark
+scene.add(new THREE.AmbientLight(0x111122, 0.18));
+
+// Black Sun field: soft blue fill from the centre of Earth
+const bsFieldLight = new THREE.PointLight(0x4488ff, 0.55, 10);
+scene.add(bsFieldLight);
+
+// Sun light — attached to the Sun mesh so it moves with it
+const sunLight = new THREE.PointLight(0xfffaee, 2.2, 60);
+// Added to sunMesh after it's created (see below)
+
+// ═══════════════════════════════════════════════
+// EARTH
+// ═══════════════════════════════════════════════
+const earth = new THREE.Mesh(
+  new THREE.SphereGeometry(EARTH_R, 64, 32),
+  new THREE.MeshPhongMaterial({
+    color:     0x1a5faa,
+    emissive:  0x060d20,
+    specular:  0x334466,
+    shininess: 35,
+  })
+);
+scene.add(earth);
+
+// Thin atmosphere glow (BackSide sphere slightly larger than Earth)
+scene.add(new THREE.Mesh(
+  new THREE.SphereGeometry(EARTH_R + 0.12, 48, 24),
+  new THREE.MeshBasicMaterial({
+    color: 0x2244bb, transparent: true, opacity: 0.10, side: THREE.BackSide,
+  })
+));
+
+// ═══════════════════════════════════════════════
+// BLACK SUN FIELD RINGS (toroidal field visualisation)
+// ═══════════════════════════════════════════════
+function makeFieldRing() {
+  return new THREE.Mesh(
+    new THREE.TorusGeometry(BS_RING_R, 0.04, 8, 80),
+    new THREE.MeshBasicMaterial({
+      color: 0x3377ff, transparent: true, opacity: 0.38, side: THREE.DoubleSide,
+    })
+  );
+}
+const bsRing1 = makeFieldRing();
+const bsRing2 = makeFieldRing();
+const bsRing3 = makeFieldRing();
+bsRing2.rotation.x =  Math.PI / 4;
+bsRing3.rotation.x = -Math.PI / 4;
+bsRing3.rotation.y =  Math.PI / 3;
+scene.add(bsRing1, bsRing2, bsRing3);
+
+// Black Sun core glow at origin (peeks out around Earth's edges)
+const bsCoreGlow = makeGlowSprite(0x4488ff, 5.5);
+scene.add(bsCoreGlow);
+
+// ═══════════════════════════════════════════════
+// SUN GROUP
+// ═══════════════════════════════════════════════
+const sunGroup = new THREE.Object3D();
+scene.add(sunGroup);
+scene.add(makeOrbitRing(SUN_ORBIT_R, 0x554400, 0.32));
+
+const sunMesh = new THREE.Mesh(
+  new THREE.SphereGeometry(SUN_R, 32, 16),
+  new THREE.MeshBasicMaterial({ color: 0xffcc00 })
+);
+sunMesh.position.set(SUN_ORBIT_R, 0, 0);
+sunMesh.add(sunLight);                          // light travels with the Sun
+sunMesh.add(makeGlowSprite(0xffaa00, 5.5));     // warm gold glow halo
+sunGroup.add(sunMesh);
+
+// ═══════════════════════════════════════════════
+// MOON GROUP
+// ═══════════════════════════════════════════════
+const moonGroup = new THREE.Object3D();
+scene.add(moonGroup);
+scene.add(makeOrbitRing(MOON_ORBIT_R, 0x334455, 0.28));
+
+const moonMesh = new THREE.Mesh(
+  new THREE.SphereGeometry(MOON_R, 24, 12),
+  new THREE.MeshPhongMaterial({
+    color:     0x99aabb,
+    emissive:  0x000000,  // no self-illumination → phase appears from Sun light
+    specular:  0x223344,
+    shininess: 8,
+  })
+);
+moonMesh.position.set(MOON_ORBIT_R, 0, 0);
+moonMesh.add(makeGlowSprite(0x8899aa, 1.8));
+moonGroup.add(moonMesh);
+
+// ═══════════════════════════════════════════════
+// BEAM LINES  (Black Sun core → Sun / Moon)
+// ═══════════════════════════════════════════════
+const beamSun  = makeBeamLine(0xffaa22);
+const beamMoon = makeBeamLine(0x4455aa);
+scene.add(beamSun, beamMoon);
+
+// ═══════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════
+let elapsed = 0;
+let lastT   = performance.now();
+let paused  = false;
+let speed   = 1.0;
+
+// Reusable vectors (avoid GC churn)
+const sunWorldPos  = new THREE.Vector3();
+const moonWorldPos = new THREE.Vector3();
+const _v3          = new THREE.Vector3();
+
+// ═══════════════════════════════════════════════
+// CONTROLS — pause / speed / reset
+// ═══════════════════════════════════════════════
+function togglePause() {
+  paused = !paused;
+  btnPlay.textContent = paused ? '▶  Resume' : '⏸  Pause';
+  btnPlay.classList.toggle('active', paused);
+}
+
+btnPlay.addEventListener('click', togglePause);
+
+document.addEventListener('keydown', e => {
+  if (e.code === 'Space' && e.target === document.body) {
+    e.preventDefault();
+    togglePause();
+  }
+});
+
+sliderSpeed.addEventListener('input', () => {
+  speed = parseFloat(sliderSpeed.value);
+  lblSpeed.textContent = speed.toFixed(1) + '×';
+});
+
+btnReset.addEventListener('click', () => {
+  camera.position.copy(DEFAULT_CAM_POS);
+  orbitCtrl.target.set(0, 0, 0);
+  orbitCtrl.update();
+});
+
+// ═══════════════════════════════════════════════
+// RESIZE
+// ═══════════════════════════════════════════════
+function onResize() {
+  const w = canvasWrap.offsetWidth;
+  const h = canvasWrap.offsetHeight;
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+}
+window.addEventListener('resize', onResize);
+
+// ═══════════════════════════════════════════════
+// HTML LABEL PROJECTION
+// ═══════════════════════════════════════════════
+function updateBodyLabel(el, worldPos) {
+  _v3.copy(worldPos).project(camera);
+  if (_v3.z > 1) {           // behind camera
+    el.style.opacity = '0';
+    return;
+  }
+  el.style.opacity = '1';
+  const w = canvasWrap.offsetWidth;
+  const h = canvasWrap.offsetHeight;
+  const x = ( _v3.x + 1) / 2 * w;
+  const y = (-_v3.y + 1) / 2 * h;
+  el.style.transform = `translate(-50%, -100%) translateY(-6px) translate(${x}px, ${y}px)`;
+}
+
+// ═══════════════════════════════════════════════
+// ANIMATION LOOP
+// ═══════════════════════════════════════════════
+function animate() {
+  requestAnimationFrame(animate);
+
+  const now = performance.now();
+  const dt  = Math.min((now - lastT) / 1000, 0.05);
+  lastT = now;
+
+  if (!paused) elapsed += dt * speed;
+
+  // ── Orbit rotations ──
+  sunGroup.rotation.y  = elapsed * SUN_SPEED;
+  moonGroup.rotation.y = elapsed * MOON_SPEED + Math.PI;
+
+  // ── Slowly rotate the Black Sun field rings ──
+  if (!paused) {
+    bsRing1.rotation.z += dt * speed * 0.28;
+    bsRing2.rotation.z += dt * speed * 0.18;
+    bsRing3.rotation.y += dt * speed * 0.14;
+  }
+
+  // ── Pulse the Black Sun core glow ──
+  const bsPulse = 0.5 + 0.5 * Math.sin(elapsed * 2.6);
+  bsCoreGlow.material.opacity = 0.22 + 0.32 * bsPulse;
+  bsCoreGlow.scale.setScalar(4.5 + 1.5 * bsPulse);
+
+  // ── Update beam line endpoints ──
+  sunMesh.getWorldPosition(sunWorldPos);
+  moonMesh.getWorldPosition(moonWorldPos);
+
+  let attr = beamSun.geometry.attributes.position;
+  attr.setXYZ(1, sunWorldPos.x, sunWorldPos.y, sunWorldPos.z);
+  attr.needsUpdate = true;
+
+  attr = beamMoon.geometry.attributes.position;
+  attr.setXYZ(1, moonWorldPos.x, moonWorldPos.y, moonWorldPos.z);
+  attr.needsUpdate = true;
+
+  // ── Phase / polarity calculation ──
+  const sunAngle  = sunGroup.rotation.y;
+  const moonAngle = moonGroup.rotation.y;
+  const phaseRaw  = ((moonAngle - sunAngle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+  const phaseFrac = phaseRaw / (Math.PI * 2);
+  const phaseIdx  = Math.floor(phaseFrac * 4) % 4;
+  const isDay     = Math.cos(sunAngle) > 0;
+  const isDawn    = Math.abs(Math.cos(sunAngle)) < 0.15;
+
+  // ── Status bar ──
+  const sunDeg = Math.round(
+    ((sunAngle % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2)) * 180 / Math.PI
+  );
+  sSun.textContent   = sunDeg + '°';
+  sPhase.textContent = MOON_PHASES[phaseIdx];
+
+  if (isDawn) {
+    sPolar.textContent = 'Switching · Dawn/Dusk';
+    sPolar.className   = 'stat-val dawn';
+  } else if (isDay) {
+    sPolar.textContent = 'Positive · Day';
+    sPolar.className   = 'stat-val day';
+  } else {
+    sPolar.textContent = 'Negative · Night';
+    sPolar.className   = 'stat-val night';
+  }
+
+  // ── Now text + active phase panel ──
+  let desc;
+  if (isDawn)          desc = PHASE_DESCS.dawn;
+  else if (phaseIdx === 0) desc = PHASE_DESCS.fullmoon;
+  else if (phaseIdx === 2) desc = PHASE_DESCS.newmoon;
+  else                 desc = PHASE_DESCS.halfmoon + ' ' +
+                              (isDay ? PHASE_DESCS.daylight : PHASE_DESCS.nightfall);
+
+  nowTxt.textContent       = desc;
+  activePhName.textContent = MOON_PHASES[phaseIdx];
+  activePhDesc.textContent = desc;
+
+  // ── HTML label overlays ──
+  //   Position each label above the respective body
+  updateBodyLabel(lblBs,    _v3.set(0, BS_RING_R + 0.4, 0));
+  updateBodyLabel(lblEarth, _v3.set(0, EARTH_R   + 0.5, 0));
+  updateBodyLabel(lblSun,   sunWorldPos.clone().setY(sunWorldPos.y + SUN_R  + 0.5));
+  updateBodyLabel(lblMoon,  moonWorldPos.clone().setY(moonWorldPos.y + MOON_R + 0.4));
+
+  // ── Render ──
+  orbitCtrl.update();
+  renderer.render(scene, camera);
+}
+
+animate();
+</script>
+</body>
+</html>
